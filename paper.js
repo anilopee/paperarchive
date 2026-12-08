@@ -19,13 +19,13 @@ const dimensions = document.querySelector('#paper-size');
 const message = document.querySelector('#paper-message');
 const saveLink = document.querySelector('#paper-save');
 const tools = document.querySelectorAll('[data-tool][aria-pressed]');
-const settings = { tool: 'pull', stiffness: .55, pinned: true, exportView: 'front' };
+const settings = { tool: 'pull', stiffness: .55, pinned: true, exportView: 'front', surface: 'matte' };
 const camera = { yaw: -.36, pitch: .16, zoom: 1 };
 const frontView = { ...cameraBasis(0, 0), distance: 8, orthographic: true };
 const history = [];
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 const dt = 1 / 90;
-let mesh, renderer, source, gesture;
+let mesh, renderer, source, gesture, paperTexture;
 let animation = 0;
 let settle = 0;
 let lastFrame = 0;
@@ -289,6 +289,12 @@ for (const item of document.querySelectorAll('input[name="paper-export-view"]'))
   updateSize();
 });
 
+for (const item of document.querySelectorAll('input[name="paper-surface"]')) item.addEventListener('change', () => {
+  settings.surface = item.value;
+  if (renderer) renderer.matte = settings.surface === 'matte' && Boolean(paperTexture);
+  requestFrame();
+});
+
 front.addEventListener('click', () => {
   camera.yaw = 0;
   camera.pitch = 0;
@@ -440,6 +446,8 @@ canvas.addEventListener('webglcontextlost', event => {
 canvas.addEventListener('webglcontextrestored', () => {
   try {
     renderer = new PaperView(canvas);
+    if (paperTexture) renderer.setPaperTexture(paperTexture);
+    renderer.matte = settings.surface === 'matte' && Boolean(paperTexture);
     if (mesh) renderer.setSource(source.image, mesh);
     setLoading('');
     requestFrame();
@@ -458,8 +466,14 @@ try {
 }
 if (renderer) {
   try {
-    const poster = await createPoster();
+    const texture = new Image();
+    texture.src = new URL('assets/matte-paper.png', import.meta.url);
+    const [poster] = await Promise.all([createPoster(), texture.decode()]);
+    paperTexture = texture;
+    renderer.setPaperTexture(texture);
+    renderer.matte = settings.surface === 'matte';
     if (!fileRequest) setImage(poster, 'Демо-постер', 'сбой-формы', true);
+    else requestFrame();
   } catch (error) {
     console.error(error);
     report('Демо-постер недоступен. Можно открыть своё изображение.', true);

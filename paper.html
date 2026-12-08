@@ -66,7 +66,13 @@
 
       <aside class="inspector paper-inspector" aria-labelledby="material-title">
         <div class="inspector-head"><h2 id="material-title">Материал</h2></div>
-        <div class="paper-swatch"><div class="paper-sample" aria-hidden="true"></div><div><strong>Бумага</strong><p>Матовая, держит сгиб</p></div></div>
+        <fieldset>
+          <legend>Поверхность</legend>
+          <div class="choice-grid">
+            <label class="choice segment"><input type="radio" name="paper-surface" value="matte" checked><span>Матовая бумага</span></label>
+            <label class="choice segment"><input type="radio" name="paper-surface" value="smooth"><span>Гладкая</span></label>
+          </div>
+        </fieldset>
         <div class="range-field">
           <div class="range-heading"><label for="paper-stiffness">Жёсткость</label><output id="paper-stiffness-value" for="paper-stiffness">55%</output></div>
           <input type="range" id="paper-stiffness" class="range" min="0" max="100" value="55" style="--fill:55%">

@@ -14,6 +14,7 @@ const files = new Map([
   ['/paper-mesh.js', ['paper-mesh.js', 'text/javascript; charset=utf-8']],
   ['/paper-view.js', ['paper-view.js', 'text/javascript; charset=utf-8']],
   ['/assets/foil-lily.png', ['assets/foil-lily.png', 'image/png']],
+  ['/assets/matte-paper.png', ['assets/matte-paper.png', 'image/png']],
 ]);
 
 const server = createServer(async (request, response) => {

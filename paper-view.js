@@ -116,9 +116,9 @@ void main() {
 
 const PAPER_FRAGMENT = `#version 300 es
 precision highp float;
-uniform sampler2D uImage, uShadow;
+uniform sampler2D uImage, uShadow, uPaper;
 uniform vec3 uEye;
-uniform float uEdge, uShadowStep;
+uniform float uEdge, uShadowStep, uMatte;
 ${SUN}
 in vec3 vPosition, vNormal;
 in vec2 vUV;
@@ -160,6 +160,12 @@ void main() {
   float reflection = pow(max(dot(n, halfway), 0.0), 12.0) * 0.012 * shadow;
   vec3 paper = pow(pow(ink, vec3(2.2)) * light * warm + reflection, vec3(1.0 / 2.2));
   paper *= 0.994 + grain * 0.012;
+  if (uMatte > 0.5) {
+    vec3 textureColor = texture(uPaper, vUV).rgb;
+    float fiber = dot(textureColor, vec3(0.2126, 0.7152, 0.0722));
+    float surface = clamp(1.0 + (fiber - 0.89) * 1.15, 0.78, 1.08);
+    paper = clamp(paper * surface, 0.0, 1.0);
+  }
   if (uEdge > 0.5) paper = mix(paper, cream * 0.83, 0.43);
   outColor = vec4(paper, 1.0);
 }`;
@@ -182,6 +188,7 @@ export class PaperView {
     this.faces = gl.createBuffer();
     this.edges = gl.createBuffer();
     this.image = gl.createTexture();
+    this.paperTexture = gl.createTexture();
     this.shadow = gl.createTexture();
     this.shadowFramebuffer = gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_2D, this.shadow);
@@ -252,6 +259,18 @@ export class PaperView {
     this.setMesh(mesh);
   }
 
+  setPaperTexture(image) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.paperTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
   setMesh(mesh) {
     const gl = this.gl;
     this.mesh = mesh;
@@ -309,6 +328,10 @@ export class PaperView {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.shadow);
     gl.uniform1i(uniform('uShadow'), 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.paperTexture);
+    gl.uniform1i(uniform('uPaper'), 2);
+    gl.uniform1f(uniform('uMatte'), this.matte ? 1 : 0);
     gl.uniform1f(uniform('uEdge'), 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.faces);
     gl.drawElements(gl.TRIANGLES, this.mesh.triangles.length, gl.UNSIGNED_SHORT, 0);
