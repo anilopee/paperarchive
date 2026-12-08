@@ -30,6 +30,9 @@
 .front-button .icon { width: 1rem; height: 1rem; }
 .paper-status { min-height: 2.8rem; }
 .paper-export fieldset { text-align: left; }
+.material-grid .segment { min-height: 2.65rem; padding: .45rem; line-height: 1.2; }
+.paper-variant { min-height: 2.35rem; font-size: .85rem; }
+.paper-variant:hover { background: var(--active-light); }
 .paper-export .download { margin-top: .75rem; }
 .paper-size { margin-top: .55rem; color: var(--muted); font: .75rem/1.5 var(--mono); }
 .paper-message { margin-top: .46rem; font-size: .82rem; line-height: 1.4; }

@@ -15,6 +15,7 @@ const front = document.querySelector('#paper-front');
 const pinMarkers = document.querySelectorAll('.paper-pins i');
 const cursor = document.querySelector('#pull-point');
 const stiffness = document.querySelector('#paper-stiffness');
+const crumple = document.querySelector('#paper-crumple');
 const dimensions = document.querySelector('#paper-size');
 const message = document.querySelector('#paper-message');
 const saveLink = document.querySelector('#paper-save');
@@ -35,6 +36,8 @@ let fileRequest = 0;
 let dropDepth = 0;
 let busy = true;
 let exporting = false;
+let crumpleSeed = 49231;
+let sliderSnapshot = null;
 
 if (navigator.platform.startsWith('Mac')) document.querySelector('#paper-undo-keys').textContent = '⌘Z';
 if (matchMedia('(pointer: coarse)').matches) document.querySelector('#paper-hints').textContent = 'Выберите «Вращать», чтобы сменить ракурс';
@@ -67,6 +70,7 @@ function setImage(image, label, filename, preFolded) {
   const height = image.naturalHeight || image.height;
   const sheet = new PaperMesh(width / height, preFolded);
   sheet.stiffness = settings.stiffness;
+  sheet.material = settings.surface;
   sheet.setPinned(settings.pinned);
   renderer.setSource(image, sheet);
   mesh = sheet;
@@ -75,6 +79,8 @@ function setImage(image, label, filename, preFolded) {
   name.title = label;
   canvas.setAttribute('aria-label', 'Интерактивный бумажный постер — ' + label);
   history.length = 0;
+  crumple.value = '0';
+  updateCrumpleControl();
   gesture = null;
   stage.classList.remove('is-grabbing');
   settle = 0;
@@ -154,8 +160,8 @@ function pointOnScene(event) {
   return { x: (event.clientX - rect.left) / rect.width * 2 - 1, y: 1 - (event.clientY - rect.top) / rect.height * 2 };
 }
 
-function remember(snapshot) {
-  history.push(snapshot);
+function remember(snapshot, amount = crumple.value, seed = crumpleSeed) {
+  history.push({ mesh: snapshot, amount, seed });
   if (history.length > 24) history.shift();
 }
 
@@ -291,8 +297,49 @@ for (const item of document.querySelectorAll('input[name="paper-export-view"]'))
 
 for (const item of document.querySelectorAll('input[name="paper-surface"]')) item.addEventListener('change', () => {
   settings.surface = item.value;
-  if (renderer) renderer.matte = settings.surface === 'matte' && Boolean(paperTexture);
+  if (renderer) {
+    renderer.matte = settings.surface === 'matte' && Boolean(paperTexture);
+    renderer.material = settings.surface;
+  }
+  if (mesh) mesh.material = settings.surface;
   requestFrame();
+});
+
+function updateCrumpleControl() {
+  document.querySelector('#paper-crumple-value').value = crumple.value + '%';
+  crumple.style.setProperty('--fill', crumple.value + '%');
+}
+
+function applyCrumple() {
+  if (!mesh || busy || gesture) return;
+  mesh.crumple(settings.surface, crumple.valueAsNumber / 100, crumpleSeed);
+  updateCrumpleControl();
+  settle = 0;
+  geometryDirty = true;
+  report();
+  updateControls();
+  requestFrame();
+}
+
+crumple.addEventListener('pointerdown', () => { if (mesh && !busy) sliderSnapshot = { mesh: mesh.snapshot(), amount: crumple.value, seed: crumpleSeed }; });
+crumple.addEventListener('keydown', () => { if (!sliderSnapshot && mesh && !busy) sliderSnapshot = { mesh: mesh.snapshot(), amount: crumple.value, seed: crumpleSeed }; });
+crumple.addEventListener('input', () => {
+  if (!sliderSnapshot && mesh) sliderSnapshot = { mesh: mesh.snapshot(), amount: '0', seed: crumpleSeed };
+  applyCrumple();
+});
+crumple.addEventListener('change', () => {
+  if (sliderSnapshot) {
+    remember(sliderSnapshot.mesh, sliderSnapshot.amount, sliderSnapshot.seed);
+    sliderSnapshot = null;
+    updateControls();
+  }
+});
+document.querySelector('#paper-variant').addEventListener('click', () => {
+  if (!mesh || busy || gesture) return;
+  remember(mesh.snapshot());
+  crumpleSeed = (Math.random() * 4294967296) >>> 0;
+  if (crumple.valueAsNumber === 0) crumple.value = '55';
+  applyCrumple();
 });
 
 front.addEventListener('click', () => {
@@ -303,7 +350,11 @@ front.addEventListener('click', () => {
 });
 
 undo.addEventListener('click', () => {
-  mesh.restore(history.pop());
+  const previous = history.pop();
+  mesh.restore(previous.mesh);
+  crumple.value = previous.amount;
+  crumpleSeed = previous.seed;
+  updateCrumpleControl();
   settle = 0;
   geometryDirty = true;
   report();
@@ -320,6 +371,8 @@ document.addEventListener('keydown', event => {
 flat.addEventListener('click', () => {
   remember(mesh.snapshot());
   mesh.reset();
+  crumple.value = '0';
+  updateCrumpleControl();
   settle = 0;
   geometryDirty = true;
   report();
@@ -448,6 +501,7 @@ canvas.addEventListener('webglcontextrestored', () => {
     renderer = new PaperView(canvas);
     if (paperTexture) renderer.setPaperTexture(paperTexture);
     renderer.matte = settings.surface === 'matte' && Boolean(paperTexture);
+    renderer.material = settings.surface;
     if (mesh) renderer.setSource(source.image, mesh);
     setLoading('');
     requestFrame();
@@ -472,7 +526,8 @@ if (renderer) {
     paperTexture = texture;
     renderer.setPaperTexture(texture);
     renderer.matte = settings.surface === 'matte';
-    if (!fileRequest) setImage(poster, 'Демо-постер', 'сбой-формы', true);
+    renderer.material = settings.surface;
+    if (!fileRequest) setImage(poster, 'Демо-постер', 'сбой-формы', false);
     else requestFrame();
   } catch (error) {
     console.error(error);

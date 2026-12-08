@@ -118,7 +118,7 @@ const PAPER_FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D uImage, uShadow, uPaper;
 uniform vec3 uEye;
-uniform float uEdge, uShadowStep, uMatte;
+uniform float uEdge, uShadowStep, uMatte, uMaterial;
 ${SUN}
 in vec3 vPosition, vNormal;
 in vec2 vUV;
@@ -166,8 +166,36 @@ void main() {
     float surface = clamp(1.0 + (fiber - 0.89) * 1.15, 0.78, 1.08);
     paper = clamp(paper * surface, 0.0, 1.0);
   }
+  vec3 eye = normalize(uEye - vPosition);
+  vec3 reflected = reflect(-eye, n);
+  float panel = smoothstep(.9, .985, dot(reflected, normalize(vec3(-.38, .67, .64))));
+  float strip = pow(max(0.0, 1.0 - abs(reflected.x * .65 + reflected.y * .25 - .18) * 4.5), 12.0);
+  float specular = 0.0;
+  if (uMaterial > 1.5 && uMaterial < 2.5) specular = .26 * panel + .12 * strip;
+  if (uMaterial > 2.5 && uMaterial < 3.5) specular = .52 * panel + .30 * strip;
+  if (uMaterial > 4.5 && uMaterial < 5.5) specular = .42 * panel + .38 * strip;
+  if (!gl_FrontFacing && uMaterial > 4.5 && uMaterial < 5.5) specular *= .12;
+  paper = clamp(paper + vec3(specular * shadow), 0.0, 1.0);
+  if (uMaterial > 5.5) {
+    float bands = .5 + .5 * sin(reflected.x * 11.0 + reflected.y * 3.5);
+    float silver = .32 + .42 * bands + .25 * panel + .18 * strip;
+    float scratches = paperNoise(vec2(floor(vUV.x * 1600.0), floor(vUV.y * 180.0)));
+    vec3 metal = vec3(silver * (.94 + .12 * scratches));
+    vec3 printedMetal = clamp(paper * (.72 + .34 * bands) + vec3(.18 * panel + .16 * strip), 0.0, 1.0);
+    paper = mix(metal, printedMetal, gl_FrontFacing ? printColor.a : 0.0);
+  }
+  float alpha = 1.0;
+  if (uMaterial > 3.5 && uMaterial < 4.5) {
+    vec2 weaveCoord = vUV * vec2(620.0, 820.0);
+    vec2 footprint = fwidth(weaveCoord);
+    vec2 thread = 1.0 - smoothstep(vec2(.08), vec2(.24), abs(fract(weaveCoord) - .5));
+    float net = mix(max(thread.x, thread.y), .52, smoothstep(.35, 1.1, max(footprint.x, footprint.y)));
+    alpha = mix(.12, .48, net);
+    if (gl_FrontFacing) alpha = mix(alpha, .76 * mix(.35, 1.0, net), printColor.a);
+    paper = mix(vec3(.9, .89, .85) * light, paper, gl_FrontFacing ? printColor.a : 0.0);
+  }
   if (uEdge > 0.5) paper = mix(paper, cream * 0.83, 0.43);
-  outColor = vec4(paper, 1.0);
+  outColor = vec4(paper, alpha);
 }`;
 
 export class PaperView {
@@ -182,6 +210,7 @@ export class PaperView {
     this.maxOutputSize = Math.min(3000, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
     this.shadowSize = Math.min(1536, this.maxImageSize);
     this.meshVAO = gl.createVertexArray();
+    this.sortedFaces = gl.createBuffer();
     this.positionBuffer = gl.createBuffer();
     this.normalBuffer = gl.createBuffer();
     this.uvBuffer = gl.createBuffer();
@@ -332,10 +361,31 @@ export class PaperView {
     gl.bindTexture(gl.TEXTURE_2D, this.paperTexture);
     gl.uniform1i(uniform('uPaper'), 2);
     gl.uniform1f(uniform('uMatte'), this.matte ? 1 : 0);
+    const materialIds = { smooth: 0, matte: 1, gloss: 2, vinyl: 3, tulle: 4, wrap: 5, foil: 6 };
+    const material = materialIds[this.material] ?? 1;
+    gl.uniform1f(uniform('uMaterial'), material);
     gl.uniform1f(uniform('uEdge'), 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.faces);
+    if (material === 4) {
+      const indices = this.mesh.triangles;
+      const p = this.mesh.positions;
+      const triangles = [];
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+        const depth = [0, 1, 2].reduce((sum, k) => sum + (p[a * 3 + k] + p[b * 3 + k] + p[c * 3 + k]) * view.forward[k], 0);
+        triangles.push({ i, depth });
+      }
+      triangles.sort((a, b) => a.depth - b.depth);
+      const sorted = new Uint16Array(indices.length);
+      triangles.forEach(({ i }, j) => sorted.set(indices.subarray(i, i + 3), j * 3));
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.sortedFaces);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sorted, gl.DYNAMIC_DRAW);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+    } else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.faces);
     gl.drawElements(gl.TRIANGLES, this.mesh.triangles.length, gl.UNSIGNED_SHORT, 0);
-    if (edges) {
+    if (material === 4) { gl.depthMask(true); gl.disable(gl.BLEND); }
+    if (edges && material !== 4) {
       gl.uniform1f(uniform('uEdge'), 1);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.edges);
       gl.drawElements(gl.LINES, this.mesh.boundary.length, gl.UNSIGNED_SHORT, 0);

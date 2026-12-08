@@ -3,6 +3,15 @@ const CELLS = 46;
 const STEPS = 6;
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const PROFILES = {
+  matte: { bend: .24, yield: .20, plastic: .24, damping: .75, gravity: 1.24 },
+  gloss: { bend: .27, yield: .17, plastic: .26, damping: .75, gravity: 1.24 },
+  vinyl: { bend: .16, yield: .50, plastic: .035, damping: .83, gravity: 1.35 },
+  tulle: { bend: .025, yield: 1.1, plastic: .008, damping: .88, gravity: 2.0 },
+  wrap: { bend: .32, yield: .14, plastic: .29, damping: .73, gravity: 1.1 },
+  foil: { bend: .19, yield: .09, plastic: .32, damping: .72, gravity: .8 },
+  smooth: { bend: .24, yield: .20, plastic: .24, damping: .75, gravity: 1.24 },
+};
 
 export class PaperMesh {
   constructor(aspect, preFolded) {
@@ -22,6 +31,7 @@ export class PaperMesh {
     this.springs = [];
     this.hinges = [];
     this.stiffness = .55;
+    this.material = 'matte';
     this.pinned = true;
     this.setPinned(true);
     this.buildGeometry();
@@ -91,6 +101,44 @@ export class PaperMesh {
     }
   }
 
+  crumple(material, amount, seed) {
+    this.positions.set(this.flat);
+    const p = this.positions;
+    const short = Math.min(this.width, this.height);
+    let state = seed >>> 0;
+    const random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const waves = [];
+    const count = material === 'tulle' ? 4 : material === 'vinyl' ? 7 : material === 'foil' ? 9 : 6;
+    for (let j = 0; j < count; j++) {
+      const angle = material === 'tulle' ? .1 + (random() - .5) * .5 : random() * Math.PI;
+      waves.push({ nx: Math.cos(angle), ny: Math.sin(angle), offset: (random() - .5) * short * .9,
+        width: short * (material === 'tulle' ? .22 + random() * .12 : .06 + random() * .12),
+        amplitude: short * (.035 + random() * .1) * (random() < .5 ? -1 : 1),
+        center: (random() - .5) * short, length: short * (.4 + random() * .65) });
+    }
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i], y = p[i + 1];
+      let height = 0;
+      for (const wave of waves) {
+        const across = (x * wave.nx + y * wave.ny - wave.offset) / wave.width;
+        const along = (-x * wave.ny + y * wave.nx - wave.center) / wave.length;
+        const taper = Math.exp(-along * along * 1.6);
+        const ridge = material === 'tulle' || material === 'vinyl'
+          ? Math.exp(-across * across * .6) : Math.max(0, 1 - Math.abs(across));
+        height += wave.amplitude * ridge * taper;
+      }
+      p[i + 2] = height * amount;
+      p[i] -= x * amount * .025;
+      p[i + 1] -= y * amount * .025;
+    }
+    this.previous.set(p);
+    this.pointsToRest.set(p);
+    for (const hinge of this.hinges) this.bend(hinge, 0, 1);
+  }
+
   setPinned(pinned) {
     this.pinned = pinned;
     for (const vertex of this.pins) this.weights[vertex] = pinned ? 0 : 1;
@@ -133,12 +181,13 @@ export class PaperMesh {
     const p = this.positions;
     const old = this.previous;
     const w = this.weights;
-    const retainedVelocity = grab ? .8 : .73;
-    const bendStrength = .058 + .34 * this.stiffness;
+    const profile = PROFILES[this.material] || PROFILES.matte;
+    const retainedVelocity = grab ? Math.max(.8, profile.damping) : profile.damping;
+    const bendStrength = profile.bend * (.55 + this.stiffness);
     for (let i = 0; i < p.length; i++) {
       if (!w[(i / 3) | 0]) continue;
       const start = p[i];
-      const gravity = this.pinned && i % 3 === 1 ? -1.24 * dt * dt : 0;
+      const gravity = this.pinned && i % 3 === 1 ? -profile.gravity * dt * dt : 0;
       p[i] += (start - old[i]) * retainedVelocity + gravity;
       old[i] = start;
     }
@@ -179,7 +228,7 @@ export class PaperMesh {
       }
     }
 
-    if (grab) for (const hinge of this.hinges) this.bend(hinge, 0, .23);
+    if (grab) for (const hinge of this.hinges) this.bend(hinge, 0, profile.plastic);
     if (!this.pinned) this.center(grab ? .22 : .12);
   }
 
@@ -215,7 +264,7 @@ export class PaperMesh {
     if (difference > Math.PI) difference -= TAU;
     if (difference < -Math.PI) difference += TAU;
     if (learn) {
-      const yieldAngle = .15 + this.stiffness * .21;
+      const yieldAngle = (PROFILES[this.material] || PROFILES.matte).yield * (.7 + this.stiffness);
       if (learn === 1) hinge.rest = angle;
       else if (Math.abs(difference) > yieldAngle) hinge.rest = clamp(hinge.rest + learn * (difference - Math.sign(difference) * yieldAngle), -2.1, 2.1);
       return;

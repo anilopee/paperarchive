@@ -68,11 +68,21 @@
         <div class="inspector-head"><h2 id="material-title">Материал</h2></div>
         <fieldset>
           <legend>Поверхность</legend>
-          <div class="choice-grid">
+          <div class="choice-grid material-grid">
             <label class="choice segment"><input type="radio" name="paper-surface" value="matte" checked><span>Матовая бумага</span></label>
+            <label class="choice segment"><input type="radio" name="paper-surface" value="gloss"><span>Глянцевая бумага</span></label>
+            <label class="choice segment"><input type="radio" name="paper-surface" value="vinyl"><span>Мягкий пластик</span></label>
+            <label class="choice segment"><input type="radio" name="paper-surface" value="tulle"><span>Тюль</span></label>
+            <label class="choice segment"><input type="radio" name="paper-surface" value="wrap"><span>Обёрточная бумага</span></label>
+            <label class="choice segment"><input type="radio" name="paper-surface" value="foil"><span>Серебристый скотч</span></label>
             <label class="choice segment"><input type="radio" name="paper-surface" value="smooth"><span>Гладкая</span></label>
           </div>
         </fieldset>
+        <div class="range-field">
+          <div class="range-heading"><label for="paper-crumple">Смятие</label><output id="paper-crumple-value" for="paper-crumple">0%</output></div>
+          <input type="range" id="paper-crumple" class="range" min="0" max="100" value="0" style="--fill:0%">
+        </div>
+        <button type="button" class="button paper-variant" id="paper-variant">Новый вариант</button>
         <div class="range-field">
           <div class="range-heading"><label for="paper-stiffness">Жёсткость</label><output id="paper-stiffness-value" for="paper-stiffness">55%</output></div>
           <input type="range" id="paper-stiffness" class="range" min="0" max="100" value="55" style="--fill:55%">
