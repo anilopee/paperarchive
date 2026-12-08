@@ -33,8 +33,6 @@
 .paper-swatch strong { font-size: 1rem; }
 .paper-swatch p { color: var(--muted); font-size: .82rem; margin-top: .22rem; }
 .paper-sample { flex: 0 0 3.25rem; height: 3.7rem; background: linear-gradient(139deg, #fffbed 37%, #f1ecd7 61%, #c8c2a7 62%, #f1ecd8 73%, #cecab6); clip-path: polygon(0 0, 100% 0, 100% 73%, 70% 100%, 0 100%); border: 1px solid #d7d2be; }
-.flatten { width: 100%; min-height: 2.4rem; font-size: .86rem; }
-.flatten:hover:enabled { border-color: #9ba769; background: var(--active-light); }
 .paper-export fieldset { text-align: left; }
 .paper-export .download { margin-top: .75rem; }
 .paper-size { margin-top: .55rem; color: var(--muted); font: .75rem/1.5 var(--mono); }

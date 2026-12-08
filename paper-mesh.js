@@ -1,5 +1,5 @@
 const SHEET_SPAN = 2.65;
-const CELLS = 36;
+const CELLS = 46;
 const STEPS = 6;
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

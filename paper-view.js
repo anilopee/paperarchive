@@ -133,35 +133,33 @@ float paperNoise(vec2 p) {
 float shade(vec3 normal) {
   vec3 p = sunProject(vPosition) * 0.5 + 0.5;
   if (min(p.x, p.y) < 0.0 || max(p.x, p.y) > 1.0) return 1.0;
-  float bias = 0.0009 + 0.0017 * (1.0 - abs(dot(normal, uSun)));
+  float bias = 0.0017 + 0.0022 * (1.0 - abs(dot(normal, uSun)));
   float lit = 0.0;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
+  for (int y = -2; y <= 2; y++) {
+    for (int x = -2; x <= 2; x++) {
       float depth = texture(uShadow, p.xy + vec2(float(x), float(y)) * uShadowStep).r;
       lit += step(p.z - bias, depth);
     }
   }
-  return lit / 9.0;
+  return lit / 25.0;
 }
 
 void main() {
   vec3 smoothNormal = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  vec3 face = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
-  vec3 n = uEdge > 0.5 ? normalize(vNormal) : normalize(mix(smoothNormal, face, 0.2));
-  vec3 cream = vec3(0.94, 0.925, 0.868);
+  vec3 n = smoothNormal;
+  vec3 cream = vec3(0.96, 0.955, 0.935);
   vec4 printColor = texture(uImage, vUV);
   vec3 ink = gl_FrontFacing ? mix(cream, printColor.rgb, printColor.a) : cream;
-  float fiber = paperNoise(floor(vUV * vec2(1760.0, 1030.0)));
-  float grain = paperNoise(floor(vUV * vec2(970.0, 1470.0)));
+  float grain = paperNoise(floor(vUV * vec2(1900.0, 1900.0)));
   float shadow = shade(n);
   float direct = max(0.0, dot(n, uSun));
-  float bounce = 0.26 + 0.24 * max(0.0, n.z);
-  float light = bounce + direct * (0.18 + 0.64 * shadow);
-  vec3 warm = mix(vec3(0.81, 0.88, 1.0), vec3(1.05, 1.016, 0.936), clamp(direct * shadow + 0.32, 0.0, 1.0));
+  float bounce = 0.43 + 0.12 * max(0.0, n.z);
+  float light = bounce + direct * (0.15 + 0.42 * shadow);
+  vec3 warm = mix(vec3(0.94, 0.95, 0.96), vec3(1.02, 1.01, 0.99), clamp(direct * shadow + 0.32, 0.0, 1.0));
   vec3 halfway = normalize(uSun + normalize(uEye - vPosition));
-  float reflection = pow(max(dot(n, halfway), 0.0), 23.0) * 0.046 * shadow;
+  float reflection = pow(max(dot(n, halfway), 0.0), 12.0) * 0.012 * shadow;
   vec3 paper = pow(pow(ink, vec3(2.2)) * light * warm + reflection, vec3(1.0 / 2.2));
-  paper *= 0.977 + fiber * 0.023 + grain * 0.026;
+  paper *= 0.994 + grain * 0.012;
   if (uEdge > 0.5) paper = mix(paper, cream * 0.83, 0.43);
   outColor = vec4(paper, 1.0);
 }`;
@@ -302,7 +300,7 @@ export class PaperView {
     gl.uniform4fv(uniform('uCrop'), crop);
     gl.uniform1f(uniform('uDistance'), view.distance);
     gl.uniform1f(uniform('uOrtho'), view.orthographic ? 1 : 0);
-    gl.uniform1f(uniform('uShadowStep'), 1.28 / this.shadowSize);
+    gl.uniform1f(uniform('uShadowStep'), 1.8 / this.shadowSize);
     const half = view.orthographic ? 1.6 : FOV;
     gl.uniform2f(uniform('uHalf'), half * aspect, half);
     gl.activeTexture(gl.TEXTURE0);
