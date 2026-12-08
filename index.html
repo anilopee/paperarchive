@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5ee">
+  <meta name="description" content="Потяните за любой участок постера, настройте деформацию и сохраните результат в PNG.">
+  <title>СДВИГ — деформация постеров</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23dcfa48'/%3E%3Cpath d='M8 13h18m-12 7h18M8 27h18' fill='none' stroke='%23191a16' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="editor.js"></script>
+</head>
+<body>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M3 5.5h14M7 12h14M3 18.5h14" stroke-width="2.2"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6m-2-11v5h5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5m-5-5h10a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h9m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m5 17 5-5 3 3 2-2 4 4"/><circle cx="15.5" cy="8.5" r="1"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="page-width topbar-content">
+      <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg></span>СДВИГ</div>
+      <span class="local-status"><span></span>Обработка в браузере</span>
+    </div>
+  </header>
+
+  <main class="page-width">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Деформация постеров</h1>
+        <p>Зажмите любой участок постера и потяните его в любую сторону.</p>
+      </div>
+      <button class="upload button" id="upload" type="button"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Открыть изображение</button>
+      <input type="file" id="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
+    </section>
+
+    <div class="workspace">
+      <section class="board" aria-label="Холст">
+        <div class="board-toolbar">
+          <div class="board-title"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span id="file-name" title="Демо-постер">Демо-постер</span></div>
+          <div class="board-actions">
+            <div class="compare" role="group" aria-label="Сравнение с оригиналом">
+              <button type="button" data-view="before" aria-pressed="false">До</button>
+              <button type="button" data-view="after" aria-pressed="true">После</button>
+            </div>
+            <button type="button" class="history-button button" id="undo" title="Отменить последний жест" aria-label="Отменить последний жест" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+            <button type="button" class="history-button button" id="reset" title="Сбросить" aria-label="Сбросить" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Сбросить</span></button>
+          </div>
+        </div>
+
+        <div class="stage" id="stage" aria-label="Холст свободной деформации" aria-describedby="keyboard-help" aria-busy="true" tabindex="0">
+          <div class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <canvas id="preview" role="img" aria-label="Предпросмотр постера" hidden></canvas>
+          <div class="poster-touch" id="poster-touch" aria-hidden="true" hidden></div>
+          <div class="brush-cursor" id="brush" aria-hidden="true" hidden></div>
+          <div class="drop-message" aria-hidden="true"><svg class="icon"><use href="#i-upload"/></svg>Отпустите постер</div>
+          <div class="loading-message" id="loading" role="status">Подготавливаем изображение…</div>
+        </div>
+
+        <div class="board-status">
+          <span class="drop-hint">Перетащите сюда PNG или JPG</span>
+          <span class="shortcut" aria-hidden="true"><kbd id="undo-keys">Ctrl+Z</kbd> отмена</span>
+          <span id="keyboard-help" class="sr-only">Стрелки перемещают кисть. Удерживайте Shift и нажимайте стрелки, чтобы тянуть постер.</span>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-labelledby="settings-title">
+        <div class="inspector-head"><h2 id="settings-title">Настройки</h2><svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg></div>
+
+        <fieldset class="effect-settings">
+          <legend>Эффект</legend>
+          <div class="choice-grid effect-grid">
+            <label class="choice effect-card">
+              <input type="radio" name="effect" value="flow" checked>
+              <svg class="effect-icon" viewBox="0 0 60 32" aria-hidden="true"><path d="M5 9c11 0 10-5 18-5 9 0 9 8 17 8 7 0 9-3 15-3M5 16c12 0 12-5 20-5s12 8 19 8c5 0 6-3 11-3M5 23c15 0 16-5 24-5 7 0 12 8 18 8 3 0 6-3 8-3"/></svg>
+              <span>Плавная вытяжка</span>
+            </label>
+            <label class="choice effect-card">
+              <input type="radio" name="effect" value="bands">
+              <svg class="effect-icon" viewBox="0 0 60 32" aria-hidden="true"><path d="M8 6h32M16 11h35M5 16h36M17 21h38M10 26h26"/></svg>
+              <span>Сдвиг полос</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="range-field">
+          <div class="range-heading"><label for="size">Размер кисти</label><output for="size" id="size-value">44%</output></div>
+          <input class="range" id="size" type="range" min="8" max="100" value="44" style="--fill:39%">
+        </div>
+        <div class="range-field">
+          <div class="range-heading"><label for="strength">Сила</label><output for="strength" id="strength-value">75%</output></div>
+          <input class="range" id="strength" type="range" min="0" max="100" value="75" style="--fill:75%">
+        </div>
+
+        <fieldset class="edge-settings">
+          <legend>Край</legend>
+          <div class="choice-grid edge-grid">
+            <label class="choice segment"><input type="radio" name="edge" value="contained"><span>В границах</span></label>
+            <label class="choice segment"><input type="radio" name="edge" value="distorted" checked><span>Деформированный</span></label>
+          </div>
+        </fieldset>
+
+        <div class="export">
+          <button type="button" class="download button" id="download" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Скачать PNG</span></button>
+          <p id="export-size" aria-live="polite">1080 × 1440 px</p>
+          <p id="message" role="status" hidden></p>
+        </div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

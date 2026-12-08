@@ -1,0 +1,37 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+
+const files = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
+  ['/warp.js', ['warp.js', 'text/javascript; charset=utf-8']],
+  ['/poster.js', ['poster.js', 'text/javascript; charset=utf-8']],
+  ['/assets/foil-lily.png', ['assets/foil-lily.png', 'image/png']],
+]);
+
+const server = createServer(async (request, response) => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    return;
+  }
+  const file = files.get(request.url.split('?')[0]);
+  if (!file) {
+    response.writeHead(404).end();
+    return;
+  }
+  try {
+    const [path, type] = file;
+    const data = await readFile(new URL(path, import.meta.url));
+    response.writeHead(200, { 'Content-Type': type, 'Content-Length': data.length, 'Cache-Control': 'no-store' });
+    response.end(request.method === 'HEAD' ? undefined : data);
+  } catch (error) {
+    console.error(error.message);
+    response.writeHead(500).end();
+  }
+});
+
+server.listen(Number(process.argv[2] ?? 4180), '127.0.0.1', () => {
+  console.log(`Local: http://127.0.0.1:${server.address().port}/`);
+});
