@@ -8,6 +8,11 @@ const files = new Map([
   ['/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
   ['/warp.js', ['warp.js', 'text/javascript; charset=utf-8']],
   ['/poster.js', ['poster.js', 'text/javascript; charset=utf-8']],
+  ['/paper.html', ['paper.html', 'text/html; charset=utf-8']],
+  ['/paper.css', ['paper.css', 'text/css; charset=utf-8']],
+  ['/paper.js', ['paper.js', 'text/javascript; charset=utf-8']],
+  ['/paper-mesh.js', ['paper-mesh.js', 'text/javascript; charset=utf-8']],
+  ['/paper-view.js', ['paper-view.js', 'text/javascript; charset=utf-8']],
   ['/assets/foil-lily.png', ['assets/foil-lily.png', 'image/png']],
 ]);
 

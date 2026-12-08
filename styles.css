@@ -33,8 +33,11 @@ h1, h2, p { margin: 0; }
 .topbar-content { min-height: 4rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand { display: flex; align-items: center; gap: .7rem; font-size: 1.18rem; font-weight: 900; letter-spacing: .035em; }
 .brand-mark { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; background: var(--active); border: 1px solid var(--ink); border-radius: .35rem; }
-.local-status { display: flex; align-items: center; gap: .55rem; font-size: .82rem; color: var(--muted); }
-.local-status > span { width: .46rem; height: .46rem; border-radius: 50%; background: #5b730c; }
+.editor-nav { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.editor-nav a { padding: .5rem .72rem; border: 1px solid transparent; border-radius: .38rem; text-decoration: none; color: var(--muted); white-space: nowrap; font-size: .875rem; font-weight: 650; }
+.editor-nav a:hover { background: var(--active-light); color: var(--ink); }
+.editor-nav a[aria-current='page'] { background: var(--panel); color: var(--ink); border-color: var(--line); }
+.editor-nav a:focus-visible { outline: 2px solid #638000; outline-offset: 2px; }
 
 main { padding-block: 2rem 2.25rem; }
 .intro { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.65rem; }
@@ -143,6 +146,7 @@ legend { margin-bottom: .55rem; }
   #reset span { display: none; }
 }
 @media (max-width: 395px) {
+  .editor-nav a { padding-inline: .42rem; }
   .board-toolbar, .board-status { padding-inline: .52rem; gap: .45rem; }
   .board-actions { gap: .3rem; }
   .compare button { padding-inline: .44rem; }
