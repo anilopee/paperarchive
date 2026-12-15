@@ -25,7 +25,6 @@
 
   <header class="topbar"><div class="page-width topbar-content">
     <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg></span>СДВИГ</div>
-    <nav class="editor-nav" aria-label="Редакторы"><a href="./">2D-редактор</a><a href="paper.html" aria-current="page">3D-бумага</a></nav>
   </div></header>
 
   <main class="page-width paper-page">
@@ -40,10 +39,6 @@
         <div class="board-toolbar paper-toolbar">
           <span class="board-title"><svg class="icon" aria-hidden="true"><use href="#i-paper"/></svg><span id="paper-name" title="Демо-постер">Демо-постер</span></span>
           <div class="board-actions">
-            <div class="compare paper-tools" role="group" aria-label="Инструмент холста">
-              <button data-tool="pull" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg>Тянуть</button>
-              <button data-tool="orbit" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-orbit"/></svg>Вращать</button>
-            </div>
             <button type="button" class="button history-button" id="paper-undo" aria-label="Отменить последнее изменение" title="Отменить последнее изменение" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
             <button type="button" class="button history-button" id="paper-flat" aria-label="Заново" title="Заново" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg></button>
           </div>
@@ -53,12 +48,11 @@
           <canvas id="paper-canvas" tabindex="0" aria-label="Интерактивный бумажный постер" aria-describedby="paper-keyboard"></canvas>
           <span class="pull-point" id="pull-point" aria-hidden="true" hidden></span>
           <div class="paper-pins" aria-hidden="true"><i hidden></i><i hidden></i></div>
-          <button type="button" class="button front-button" id="paper-front"><svg class="icon" aria-hidden="true"><use href="#i-view"/></svg>Вид спереди</button>
           <div class="loading-message" id="paper-loading" role="status">Подготавливаем бумагу…</div>
           <div class="drop-message" aria-hidden="true"><svg class="icon"><use href="#i-upload"/></svg>Отпустите постер</div>
         </div>
         <div class="board-status paper-status">
-          <span id="paper-hints">ПКМ — вращать · Колесо — масштаб · Shift — глубина</span>
+          <span id="paper-hints">Тянуть лист · Вращать за фон или ПКМ · Колесо — масштаб</span>
           <span class="shortcut" aria-hidden="true"><kbd id="paper-undo-keys">Ctrl+Z</kbd> отмена</span>
           <span id="paper-keyboard" class="sr-only">Стрелки вращают сцену. Shift и стрелки тянут лист за середину. Плюс и минус меняют масштаб.</span>
         </div>
@@ -73,37 +67,23 @@
             <label class="choice segment"><input type="radio" name="paper-surface" value="gloss"><span>Глянцевая бумага</span></label>
             <label class="choice segment"><input type="radio" name="paper-surface" value="vinyl"><span>Мягкий пластик</span></label>
             <label class="choice segment"><input type="radio" name="paper-surface" value="tulle"><span>Тюль</span></label>
-            <label class="choice segment"><input type="radio" name="paper-surface" value="wrap"><span>Обёрточная бумага</span></label>
-            <label class="choice segment"><input type="radio" name="paper-surface" value="foil"><span>Серебристый скотч</span></label>
-            <label class="choice segment"><input type="radio" name="paper-surface" value="smooth"><span>Гладкая</span></label>
+            <label class="choice segment"><input type="radio" name="paper-surface" value="foil"><span>Зеркальная бумага</span></label>
           </div>
         </fieldset>
-        <div class="range-field">
-          <div class="range-heading"><label for="paper-crumple">Смятие</label><output id="paper-crumple-value" for="paper-crumple">0%</output></div>
-          <input type="range" id="paper-crumple" class="range" min="0" max="100" value="0" style="--fill:0%">
-        </div>
-        <button type="button" class="button paper-variant" id="paper-variant">Новый вариант</button>
-        <div class="range-field">
-          <div class="range-heading"><label for="paper-stiffness">Жёсткость</label><output id="paper-stiffness-value" for="paper-stiffness">55%</output></div>
-          <input type="range" id="paper-stiffness" class="range" min="0" max="100" value="55" style="--fill:55%">
-        </div>
-        <fieldset>
-          <legend>Крепление</legend>
-          <div class="choice-grid">
-            <label class="choice segment"><input type="radio" name="paper-mount" value="pinned" checked><span>За два угла</span></label>
-            <label class="choice segment"><input type="radio" name="paper-mount" value="free"><span>Свободно</span></label>
-          </div>
+        <fieldset class="background-controls">
+          <legend>Фон предпросмотра</legend>
+          <div class="background-row"><label for="background-color">Цвет</label><input id="background-color" type="color" value="#292b23"><button id="background-upload" type="button" class="button">Загрузить фон</button></div>
+          <input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <button id="background-clear" type="button" class="button" hidden>Убрать изображение фона</button>
         </fieldset>
         <div class="export paper-export">
-          <fieldset>
-            <legend>Ракурс для PNG</legend>
-            <div class="choice-grid">
-              <label class="choice segment"><input type="radio" name="paper-export-view" value="front" checked><span>Спереди</span></label>
-              <label class="choice segment"><input type="radio" name="paper-export-view" value="current"><span>Текущий</span></label>
-            </div>
-          </fieldset>
           <button type="button" class="button download" id="paper-download" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Скачать PNG</span></button>
-          <p class="paper-size" id="paper-size">Прозрачный фон</p>
+          <button type="button" class="button video-toggle" id="video-toggle" aria-expanded="false">Скачать видео</button>
+          <div class="video-options" id="video-options" hidden>
+            <button type="button" class="button" data-video="rotate">Поворот на 360°</button>
+            <button type="button" class="button" data-video="crumple">Смятие и распрямление</button>
+          </div>
+          <p class="paper-size" id="paper-size">PNG · прозрачный фон</p>
           <p class="paper-message" id="paper-message" role="status" hidden></p>
           <a class="paper-save" id="paper-save" hidden>Скачать готовый файл</a>
         </div>

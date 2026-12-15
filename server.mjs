@@ -2,11 +2,9 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const files = new Map([
-  ['/', ['index.html', 'text/html; charset=utf-8']],
-  ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/', ['paper.html', 'text/html; charset=utf-8']],
+  ['/index.html', ['paper.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
-  ['/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
-  ['/warp.js', ['warp.js', 'text/javascript; charset=utf-8']],
   ['/poster.js', ['poster.js', 'text/javascript; charset=utf-8']],
   ['/paper.html', ['paper.html', 'text/html; charset=utf-8']],
   ['/paper.css', ['paper.css', 'text/css; charset=utf-8']],

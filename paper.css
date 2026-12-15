@@ -7,6 +7,15 @@
   min-height: clamp(28rem, 68vh, 51rem);
   background: radial-gradient(ellipse at 44% 34%, #393c31 0%, #292b23 43%, #1d1f1a 82%);
 }
+.paper-stage.has-background { background: var(--scene-color, #292b23); background-image: var(--scene-image, none); background-size: cover; background-position: center; }
+.paper-stage.has-background .studio-grid { display: none; }
+.background-row { display: flex; align-items: center; gap: .55rem; }
+.background-row input[type='color'] { width: 2.8rem; height: 2.5rem; padding: 2px; border: 1px solid var(--line); border-radius: .35rem; background: white; cursor: pointer; }
+.background-row button { flex: 1; padding-inline: .5rem; font-size: .82rem; }
+#background-clear { width: 100%; margin-top: .5rem; font-size: .8rem; }
+.video-toggle { width: 100%; margin-top: .6rem; }
+.video-options { display: grid; gap: .4rem; margin-top: .45rem; }
+.video-options .button { width: 100%; font-size: .82rem; }
 .studio-grid {
   position: absolute;
   inset: 45% -75% -26%;

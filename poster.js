@@ -1,11 +1,11 @@
-import { createCanvas } from './warp.js';
-
 export async function createPoster() {
   const flower = new Image();
   flower.src = new URL('assets/foil-lily.png', import.meta.url);
   await flower.decode();
 
-  const poster = createCanvas(1080, 1440);
+  const poster = document.createElement('canvas');
+  poster.width = 1080;
+  poster.height = 1440;
   const ctx = poster.getContext('2d');
   ctx.fillStyle = '#dcfa48';
   ctx.fillRect(0, 0, 1080, 1440);

@@ -212,6 +212,7 @@ export class PaperMesh {
         p[b] -= dx * change * wb; p[b + 1] -= dy * change * wb; p[b + 2] -= dz * change * wb;
       }
       for (const hinge of this.hinges) this.bend(hinge, bendStrength, 0);
+      if (iteration === STEPS - 1) this.separateLayers();
       if (grab) {
         for (const point of grab.vertices) {
           const { i, weight, x, y, z } = point;
@@ -228,8 +229,102 @@ export class PaperMesh {
       }
     }
 
+    this.preventCrossing();
+
     if (grab) for (const hinge of this.hinges) this.bend(hinge, 0, profile.plastic);
     if (!this.pinned) this.center(grab ? .22 : .12);
+  }
+
+  preventCrossing() {
+    const p = this.positions, old = this.previous, triangles = this.triangles;
+    const size = this.spacing * 2.5;
+    const cells = new Map();
+    const key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
+    for (let t = 0; t < triangles.length; t += 3) {
+      const a = triangles[t] * 3, b = triangles[t + 1] * 3, c = triangles[t + 2] * 3;
+      const lo = [], hi = [];
+      for (let axis = 0; axis < 3; axis++) {
+        lo[axis] = Math.floor(Math.min(p[a + axis], p[b + axis], p[c + axis]) / size);
+        hi[axis] = Math.floor(Math.max(p[a + axis], p[b + axis], p[c + axis]) / size);
+      }
+      for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) {
+        const k = key(x, y, z);
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(t);
+      }
+    }
+    for (let v = 0; v < this.weights.length; v++) {
+      if (!this.weights[v]) continue;
+      const i = v * 3;
+      const delta = [p[i] - old[i], p[i + 1] - old[i + 1], p[i + 2] - old[i + 2]];
+      if (Math.hypot(...delta) < 1e-7) continue;
+      const lo = [], hi = [];
+      for (let axis = 0; axis < 3; axis++) {
+        lo[axis] = Math.floor(Math.min(p[i + axis], old[i + axis]) / size);
+        hi[axis] = Math.floor(Math.max(p[i + axis], old[i + axis]) / size);
+      }
+      const tested = new Set();
+      let first = 1;
+      for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) {
+        for (const t of cells.get(key(x, y, z)) || []) {
+          if (tested.has(t)) continue;
+          tested.add(t);
+          const vertices = [triangles[t], triangles[t + 1], triangles[t + 2]];
+          if (vertices.some(n => Math.abs(Math.floor(n / this.cols) - Math.floor(v / this.cols)) <= 2 && Math.abs(n % this.cols - v % this.cols) <= 2)) continue;
+          const a = vertices[0] * 3, b = vertices[1] * 3, c = vertices[2] * 3;
+          const e1 = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]];
+          const e2 = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]];
+          const h = [delta[1] * e2[2] - delta[2] * e2[1], delta[2] * e2[0] - delta[0] * e2[2], delta[0] * e2[1] - delta[1] * e2[0]];
+          const determinant = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+          if (Math.abs(determinant) < 1e-9) continue;
+          const s = [old[i] - p[a], old[i + 1] - p[a + 1], old[i + 2] - p[a + 2]];
+          const u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / determinant;
+          if (u < 0 || u > 1) continue;
+          const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]];
+          const w = (delta[0] * q[0] + delta[1] * q[1] + delta[2] * q[2]) / determinant;
+          if (w < 0 || u + w > 1) continue;
+          const hit = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / determinant;
+          if (hit > 0 && hit < first) first = hit;
+        }
+      }
+      if (first < 1) {
+        const safe = Math.max(0, first - .04);
+        for (let axis = 0; axis < 3; axis++) p[i + axis] = old[i + axis] + delta[axis] * safe;
+      }
+    }
+  }
+
+  separateLayers() {
+    const positions = this.positions;
+    const separation = this.spacing * .45;
+    const cells = new Map();
+    const cellKey = (x, y, z) => (x + 1024) * 4194304 + (y + 1024) * 2048 + z + 1024;
+    for (let vertex = 0; vertex < this.weights.length; vertex++) {
+      const i = vertex * 3;
+      const x = Math.floor(positions[i] / separation);
+      const y = Math.floor(positions[i + 1] / separation);
+      const z = Math.floor(positions[i + 2] / separation);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const neighbours = cells.get(cellKey(x + dx, y + dy, z + dz));
+        if (!neighbours) continue;
+        for (const other of neighbours) {
+          const row = Math.floor(vertex / this.cols), otherRow = Math.floor(other / this.cols);
+          if (Math.abs(row - otherRow) <= 2 && Math.abs(vertex % this.cols - other % this.cols) <= 2) continue;
+          const j = other * 3;
+          const vx = positions[i] - positions[j], vy = positions[i + 1] - positions[j + 1], vz = positions[i + 2] - positions[j + 2];
+          const distance = Math.hypot(vx, vy, vz);
+          const total = this.weights[vertex] + this.weights[other];
+          if (distance >= separation || distance < 1e-8 || !total) continue;
+          const correction = (separation - distance) / distance / total;
+          const wa = this.weights[vertex] * correction, wb = this.weights[other] * correction;
+          positions[i] += vx * wa; positions[i + 1] += vy * wa; positions[i + 2] += vz * wa;
+          positions[j] -= vx * wb; positions[j + 1] -= vy * wb; positions[j + 2] -= vz * wb;
+        }
+      }
+      const key = cellKey(x, y, z);
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(vertex);
+    }
   }
 
   center(amount) {

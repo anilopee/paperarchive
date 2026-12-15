@@ -11,18 +11,15 @@ const name = document.querySelector('#paper-name');
 const download = document.querySelector('#paper-download');
 const undo = document.querySelector('#paper-undo');
 const flat = document.querySelector('#paper-flat');
-const front = document.querySelector('#paper-front');
 const pinMarkers = document.querySelectorAll('.paper-pins i');
 const cursor = document.querySelector('#pull-point');
-const stiffness = document.querySelector('#paper-stiffness');
-const crumple = document.querySelector('#paper-crumple');
+
 const dimensions = document.querySelector('#paper-size');
 const message = document.querySelector('#paper-message');
 const saveLink = document.querySelector('#paper-save');
-const tools = document.querySelectorAll('[data-tool][aria-pressed]');
-const settings = { tool: 'pull', stiffness: .55, pinned: true, exportView: 'front', surface: 'matte' };
+
+const settings = { stiffness: .55, pinned: true, surface: 'matte' };
 const camera = { yaw: -.36, pitch: .16, zoom: 1 };
-const frontView = { ...cameraBasis(0, 0), distance: 8, orthographic: true };
 const history = [];
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 const dt = 1 / 90;
@@ -36,11 +33,11 @@ let fileRequest = 0;
 let dropDepth = 0;
 let busy = true;
 let exporting = false;
-let crumpleSeed = 49231;
-let sliderSnapshot = null;
+let motion = [];
+let recording = false;
 
 if (navigator.platform.startsWith('Mac')) document.querySelector('#paper-undo-keys').textContent = '⌘Z';
-if (matchMedia('(pointer: coarse)').matches) document.querySelector('#paper-hints').textContent = 'Выберите «Вращать», чтобы сменить ракурс';
+if (matchMedia('(pointer: coarse)').matches) document.querySelector('#paper-hints').textContent = 'Тяните лист пальцем · Вращайте за фон';
 
 function report(text = '', error = false) {
   message.textContent = text;
@@ -49,11 +46,12 @@ function report(text = '', error = false) {
 }
 
 function updateControls() {
-  const ready = Boolean(renderer && mesh && !busy);
+  const ready = Boolean(renderer && mesh && !busy && !recording);
   const pulling = gesture?.type === 'pull';
   download.disabled = !ready || exporting || pulling;
+  upload.disabled = recording;
+  for (const fieldset of document.querySelectorAll('.paper-inspector fieldset')) fieldset.disabled = recording;
   flat.disabled = !ready || pulling;
-  front.disabled = !ready || pulling;
   undo.disabled = !ready || !history.length || pulling;
 }
 
@@ -79,8 +77,7 @@ function setImage(image, label, filename, preFolded) {
   name.title = label;
   canvas.setAttribute('aria-label', 'Интерактивный бумажный постер — ' + label);
   history.length = 0;
-  crumple.value = '0';
-  updateCrumpleControl();
+  motion = [sheet.positions.slice()];
   gesture = null;
   stage.classList.remove('is-grabbing');
   settle = 0;
@@ -104,7 +101,7 @@ function requestFrame() {
 
 function frame(now) {
   animation = 0;
-  if (!renderer || !mesh) return;
+  if (!renderer || !mesh || recording) return;
   const grab = gesture?.changed && gesture.type === 'pull' ? gesture.grab : null;
   const active = grab || settle > 0;
   const elapsed = lastFrame ? clamp((now - lastFrame) / 1000, dt, .034) : dt;
@@ -116,6 +113,8 @@ function frame(now) {
     }
     settle = Math.max(0, settle - elapsed);
     geometryDirty = true;
+    if (motion.length >= 240) motion.splice(1, 1);
+    motion.push(mesh.positions.slice());
   } else lag = 0;
   lastFrame = active ? now : 0;
   renderScene();
@@ -160,18 +159,18 @@ function pointOnScene(event) {
   return { x: (event.clientX - rect.left) / rect.width * 2 - 1, y: 1 - (event.clientY - rect.top) / rect.height * 2 };
 }
 
-function remember(snapshot, amount = crumple.value, seed = crumpleSeed) {
-  history.push({ mesh: snapshot, amount, seed });
+function remember(snapshot) {
+  history.push({ mesh: snapshot, motion: motion.map(frame => frame.slice()) });
   if (history.length > 24) history.shift();
 }
 
 canvas.addEventListener('pointerdown', event => {
-  if (!mesh || busy || gesture || !event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
+  if (!mesh || busy || recording || gesture || !event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
   event.preventDefault();
   canvas.focus({ preventScroll: true });
   const view = getView();
   const point = pointOnScene(event);
-  const canPull = event.button === 0 && settings.tool === 'pull';
+  const canPull = event.button === 0;
   const hit = canPull ? pickPaper(mesh, point.x, point.y, view, view.aspect) : null;
   gesture = hit ? { type: 'pull', grab: mesh.grip(hit), hit, view, point, x: event.clientX, y: event.clientY }
     : { type: 'orbit', yaw: camera.yaw, pitch: camera.pitch, x: event.clientX, y: event.clientY };
@@ -222,6 +221,7 @@ function release(event, finish) {
     // Take a few fixed steps even if the whole gesture landed between two animation frames.
     for (let i = 0; i < 7; i++) mesh.step(gesture.grab, dt);
     geometryDirty = true;
+    motion.push(mesh.positions.slice());
     settle = .45;
   }
   gesture = null;
@@ -242,7 +242,7 @@ canvas.addEventListener('wheel', event => {
 }, { passive: false });
 
 canvas.addEventListener('keydown', event => {
-  if (!mesh || busy || gesture || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!mesh || busy || recording || gesture || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === '+' || event.key === '=' || event.key === '-') {
     event.preventDefault();
     camera.zoom = clamp(camera.zoom * (event.key === '-' ? .9 : 1.11), .58, 1.32);
@@ -261,6 +261,7 @@ canvas.addEventListener('keydown', event => {
     remember(mesh.snapshot());
     grip.goal = pos.map((value, j) => value + (view.right[j] * x + view.up[j] * y) * .26 + view.forward[j] * .1);
     for (let step = 0; step < 12; step++) mesh.step(grip, dt);
+    motion.push(mesh.positions.slice());
     geometryDirty = true;
     settle = .45;
     updateControls();
@@ -269,30 +270,6 @@ canvas.addEventListener('keydown', event => {
     camera.pitch = clamp(camera.pitch - y * .12, -1.43, 1.43);
   }
   requestFrame();
-});
-
-for (const button of tools) button.addEventListener('click', () => {
-  settings.tool = button.dataset.tool;
-  stage.dataset.tool = settings.tool;
-  for (const option of tools) option.setAttribute('aria-pressed', String(option === button));
-});
-
-stiffness.addEventListener('input', () => {
-  settings.stiffness = stiffness.valueAsNumber / 100;
-  if (mesh) mesh.stiffness = settings.stiffness;
-  document.querySelector('#paper-stiffness-value').value = stiffness.value + '%';
-  stiffness.style.setProperty('--fill', stiffness.value + '%');
-});
-
-for (const item of document.querySelectorAll('input[name="paper-mount"]')) item.addEventListener('change', () => {
-  settings.pinned = item.value === 'pinned';
-  if (mesh) mesh.setPinned(settings.pinned);
-  requestFrame();
-});
-
-for (const item of document.querySelectorAll('input[name="paper-export-view"]')) item.addEventListener('change', () => {
-  settings.exportView = item.value;
-  updateSize();
 });
 
 for (const item of document.querySelectorAll('input[name="paper-surface"]')) item.addEventListener('change', () => {
@@ -305,56 +282,10 @@ for (const item of document.querySelectorAll('input[name="paper-surface"]')) ite
   requestFrame();
 });
 
-function updateCrumpleControl() {
-  document.querySelector('#paper-crumple-value').value = crumple.value + '%';
-  crumple.style.setProperty('--fill', crumple.value + '%');
-}
-
-function applyCrumple() {
-  if (!mesh || busy || gesture) return;
-  mesh.crumple(settings.surface, crumple.valueAsNumber / 100, crumpleSeed);
-  updateCrumpleControl();
-  settle = 0;
-  geometryDirty = true;
-  report();
-  updateControls();
-  requestFrame();
-}
-
-crumple.addEventListener('pointerdown', () => { if (mesh && !busy) sliderSnapshot = { mesh: mesh.snapshot(), amount: crumple.value, seed: crumpleSeed }; });
-crumple.addEventListener('keydown', () => { if (!sliderSnapshot && mesh && !busy) sliderSnapshot = { mesh: mesh.snapshot(), amount: crumple.value, seed: crumpleSeed }; });
-crumple.addEventListener('input', () => {
-  if (!sliderSnapshot && mesh) sliderSnapshot = { mesh: mesh.snapshot(), amount: '0', seed: crumpleSeed };
-  applyCrumple();
-});
-crumple.addEventListener('change', () => {
-  if (sliderSnapshot) {
-    remember(sliderSnapshot.mesh, sliderSnapshot.amount, sliderSnapshot.seed);
-    sliderSnapshot = null;
-    updateControls();
-  }
-});
-document.querySelector('#paper-variant').addEventListener('click', () => {
-  if (!mesh || busy || gesture) return;
-  remember(mesh.snapshot());
-  crumpleSeed = (Math.random() * 4294967296) >>> 0;
-  if (crumple.valueAsNumber === 0) crumple.value = '55';
-  applyCrumple();
-});
-
-front.addEventListener('click', () => {
-  camera.yaw = 0;
-  camera.pitch = 0;
-  camera.zoom = 1;
-  requestFrame();
-});
-
 undo.addEventListener('click', () => {
   const previous = history.pop();
   mesh.restore(previous.mesh);
-  crumple.value = previous.amount;
-  crumpleSeed = previous.seed;
-  updateCrumpleControl();
+  motion = previous.motion;
   settle = 0;
   geometryDirty = true;
   report();
@@ -371,8 +302,7 @@ document.addEventListener('keydown', event => {
 flat.addEventListener('click', () => {
   remember(mesh.snapshot());
   mesh.reset();
-  crumple.value = '0';
-  updateCrumpleControl();
+  motion = [mesh.positions.slice()];
   settle = 0;
   geometryDirty = true;
   report();
@@ -381,7 +311,7 @@ flat.addEventListener('click', () => {
 });
 
 async function openImage(file) {
-  if (!file || !renderer) return;
+  if (!file || !renderer || recording) return;
   const request = ++fileRequest;
   setLoading('Подготавливаем изображение…');
   report();
@@ -431,7 +361,7 @@ stage.addEventListener('drop', event => {
 });
 
 function getExport() {
-  const view = settings.exportView === 'front' ? frontView : getView();
+  const view = getView();
   const resolution = Math.min(renderer.maxOutputSize, Math.max(1600, source.width, source.height));
   return { ...exportFrame(mesh, view, resolution), view };
 }
@@ -439,7 +369,7 @@ function getExport() {
 function updateSize() {
   if (!mesh || !renderer) return;
   const { width, height } = getExport();
-  const text = width + ' × ' + height + ' px · прозрачный фон';
+  const text = width + ' × ' + height + ' px · PNG с прозрачным фоном';
   if (dimensions.textContent !== text) dimensions.textContent = text;
 }
 
@@ -484,6 +414,149 @@ download.addEventListener('click', async () => {
     snapshot.width = 0;
     exporting = false;
     label.textContent = 'Скачать PNG';
+    updateControls();
+    requestFrame();
+  }
+});
+
+const backgroundColor = document.querySelector('#background-color');
+const backgroundFile = document.querySelector('#background-file');
+const backgroundClear = document.querySelector('#background-clear');
+let backgroundImage = null;
+let backgroundURL = null;
+let backgroundRequest = 0;
+
+backgroundColor.addEventListener('input', () => {
+  stage.classList.add('has-background');
+  stage.style.setProperty('--scene-color', backgroundColor.value);
+});
+document.querySelector('#background-upload').addEventListener('click', () => backgroundFile.click());
+backgroundFile.addEventListener('change', async () => {
+  const file = backgroundFile.files[0];
+  backgroundFile.value = '';
+  if (!file) return;
+  const request = ++backgroundRequest;
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    image.src = url;
+    await image.decode();
+    if (request !== backgroundRequest) { URL.revokeObjectURL(url); return; }
+    if (backgroundURL) URL.revokeObjectURL(backgroundURL);
+    backgroundURL = url;
+    backgroundImage = image;
+    stage.style.setProperty('--scene-image', `url("${url}")`);
+    stage.classList.add('has-background');
+    backgroundClear.hidden = false;
+    report();
+  } catch {
+    URL.revokeObjectURL(url);
+    if (request === backgroundRequest) report('Не удалось открыть изображение фона.', true);
+  }
+});
+backgroundClear.addEventListener('click', () => {
+  backgroundRequest++;
+  if (backgroundURL) URL.revokeObjectURL(backgroundURL);
+  backgroundURL = null;
+  backgroundImage = null;
+  stage.style.removeProperty('--scene-image');
+  backgroundClear.hidden = true;
+});
+
+const videoToggle = document.querySelector('#video-toggle');
+const videoOptions = document.querySelector('#video-options');
+videoToggle.addEventListener('click', () => {
+  videoOptions.hidden = !videoOptions.hidden;
+  videoToggle.setAttribute('aria-expanded', String(!videoOptions.hidden));
+});
+
+for (const button of document.querySelectorAll('[data-video]')) button.addEventListener('click', async () => {
+  if (!mesh || !renderer || busy || exporting || recording || gesture) return;
+  if (button.dataset.video === 'crumple' && motion.length < 2) {
+    report('Сначала сомните лист, чтобы записать движение.', true);
+    return;
+  }
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    report('Этот браузер не поддерживает запись видео.', true);
+    return;
+  }
+  const format = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+  if (!format) { report('Этот браузер не поддерживает запись WebM.', true); return; }
+  recording = true;
+  updateControls();
+  videoToggle.disabled = true;
+  videoOptions.hidden = true;
+  videoToggle.setAttribute('aria-expanded', 'false');
+  report('Записываем видео…');
+  const original = mesh.snapshot();
+  const initialCamera = { ...camera };
+  const frames = motion.map(points => points.slice());
+  const output = document.createElement('canvas');
+  output.width = 1280;
+  output.height = 720;
+  const context = output.getContext('2d');
+  const stream = output.captureStream(30);
+  const chunks = [];
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, { mimeType: format, videoBitsPerSecond: 8000000 });
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    const finished = new Promise((resolve, reject) => {
+      recorder.onstop = resolve;
+      recorder.onerror = event => reject(event.error || new Error('Video recording failed'));
+    });
+    recorder.start();
+    const duration = 6000;
+    const start = performance.now();
+    await new Promise(resolve => {
+      function draw(now) {
+        const progress = Math.min(1, (now - start) / duration);
+        if (button.dataset.video === 'rotate') camera.yaw = initialCamera.yaw + progress * Math.PI * 2;
+        else {
+          const phase = progress < .5 ? progress * 2 : (1 - progress) * 2;
+          const index = phase * (frames.length - 1);
+          const a = frames[Math.floor(index)];
+          const b = frames[Math.min(frames.length - 1, Math.ceil(index))];
+          const fraction = index - Math.floor(index);
+          for (let i = 0; i < mesh.positions.length; i++) mesh.positions[i] = a[i] + (b[i] - a[i]) * fraction;
+        }
+        canvas.width = output.width;
+        canvas.height = output.height;
+        renderer.updateGeometry();
+        const view = getView();
+        renderer.draw(view, output.width / output.height);
+        context.fillStyle = backgroundColor.value;
+        context.fillRect(0, 0, output.width, output.height);
+        if (backgroundImage) {
+          const scale = Math.max(output.width / backgroundImage.width, output.height / backgroundImage.height);
+          const width = backgroundImage.width * scale, height = backgroundImage.height * scale;
+          context.drawImage(backgroundImage, (output.width - width) / 2, (output.height - height) / 2, width, height);
+        }
+        context.drawImage(canvas, 0, 0);
+        if (progress < 1) requestAnimationFrame(draw);
+        else resolve();
+      }
+      requestAnimationFrame(draw);
+    });
+    recorder.stop();
+    await finished;
+    if (!chunks.length) throw new Error('Empty video');
+    clearSaveLink();
+    saveLink.href = URL.createObjectURL(new Blob(chunks, { type: format }));
+    saveLink.download = source.filename + (button.dataset.video === 'rotate' ? '-поворот.webm' : '-смятие.webm');
+    saveLink.hidden = false;
+    saveLink.click();
+    report('Видео готово · WebM');
+  } catch {
+    if (recorder?.state === 'recording') recorder.stop();
+    report('Не удалось сохранить видео. Попробуйте ещё раз.', true);
+  } finally {
+    stream.getTracks().forEach(track => track.stop());
+    mesh.restore(original);
+    Object.assign(camera, initialCamera);
+    recording = false;
+    geometryDirty = true;
+    videoToggle.disabled = false;
     updateControls();
     requestFrame();
   }
