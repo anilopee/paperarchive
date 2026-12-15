@@ -11,14 +11,13 @@ const name = document.querySelector('#paper-name');
 const download = document.querySelector('#paper-download');
 const undo = document.querySelector('#paper-undo');
 const flat = document.querySelector('#paper-flat');
-const pinMarkers = document.querySelectorAll('.paper-pins i');
 const cursor = document.querySelector('#pull-point');
 
 const dimensions = document.querySelector('#paper-size');
 const message = document.querySelector('#paper-message');
 const saveLink = document.querySelector('#paper-save');
 
-const settings = { stiffness: .55, pinned: true, surface: 'matte' };
+const settings = { stiffness: .55, surface: 'matte' };
 const camera = { yaw: -.36, pitch: .16, zoom: 1 };
 const history = [];
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
@@ -69,7 +68,6 @@ function setImage(image, label, filename, preFolded) {
   const sheet = new PaperMesh(width / height, preFolded);
   sheet.stiffness = settings.stiffness;
   sheet.material = settings.surface;
-  sheet.setPinned(settings.pinned);
   renderer.setSource(image, sheet);
   mesh = sheet;
   source = { image, filename, width, height };
@@ -136,11 +134,6 @@ function renderScene() {
   }
   const view = getView();
   renderer.draw(view, view.aspect);
-  for (let i = 0; i < pinMarkers.length; i++) {
-    const index = mesh.pins[i] * 3;
-    pinMarkers[i].hidden = !settings.pinned;
-    if (settings.pinned) positionMarker(pinMarkers[i], mesh.positions.subarray(index, index + 3), view);
-  }
   if (gesture?.type === 'pull' && gesture.changed) {
     positionMarker(cursor, gesture.grab.target, view);
     cursor.hidden = false;
@@ -219,7 +212,7 @@ function release(event, finish) {
   if (finish) track(event);
   if (gesture.type === 'pull' && gesture.changed) {
     // Take a few fixed steps even if the whole gesture landed between two animation frames.
-    for (let i = 0; i < 7; i++) mesh.step(gesture.grab, dt);
+    for (let i = 0; i < 12; i++) mesh.step(gesture.grab, dt);
     geometryDirty = true;
     motion.push(mesh.positions.slice());
     settle = .45;

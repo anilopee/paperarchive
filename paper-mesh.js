@@ -32,8 +32,8 @@ export class PaperMesh {
     this.hinges = [];
     this.stiffness = .55;
     this.material = 'matte';
-    this.pinned = true;
-    this.setPinned(true);
+    this.pinned = false;
+    this.setPinned(false);
     this.buildGeometry();
     this.reset(preFolded);
   }
@@ -163,7 +163,7 @@ export class PaperMesh {
 
   grip(hit) {
     const { pos, uv } = hit;
-    const r = Math.max(.115, this.spacing * 1.85);
+    const r = Math.max(.20, this.spacing * 3);
     const vertices = [];
     for (let i = 0; i < this.weights.length; i++) {
       if (!this.weights[i]) continue;
@@ -182,6 +182,7 @@ export class PaperMesh {
     const old = this.previous;
     const w = this.weights;
     const profile = PROFILES[this.material] || PROFILES.matte;
+    const previousTarget = grab ? grab.target.slice() : null;
     const retainedVelocity = grab ? Math.max(.8, profile.damping) : profile.damping;
     const bendStrength = profile.bend * (.55 + this.stiffness);
     for (let i = 0; i < p.length; i++) {
@@ -194,7 +195,7 @@ export class PaperMesh {
 
     if (grab) {
       const d = Math.hypot(grab.goal[0] - grab.target[0], grab.goal[1] - grab.target[1], grab.goal[2] - grab.target[2]);
-      const rate = Math.min(.53, .17 / Math.max(.001, d));
+      const rate = Math.min(.35, this.spacing * .45 / Math.max(.001, d));
       for (let j = 0; j < 3; j++) grab.target[j] += (grab.goal[j] - grab.target[j]) * rate;
     }
 
@@ -212,7 +213,6 @@ export class PaperMesh {
         p[b] -= dx * change * wb; p[b + 1] -= dy * change * wb; p[b + 2] -= dz * change * wb;
       }
       for (const hinge of this.hinges) this.bend(hinge, bendStrength, 0);
-      if (iteration === STEPS - 1) this.separateLayers();
       if (grab) {
         for (const point of grab.vertices) {
           const { i, weight, x, y, z } = point;
@@ -221,6 +221,7 @@ export class PaperMesh {
           p[i + 2] += (grab.target[2] + z - p[i + 2]) * weight;
         }
       }
+      if (iteration === STEPS - 1) this.separateLayers();
       if (this.pinned) {
         for (const vertex of this.pins) {
           const i = vertex * 3;
@@ -230,9 +231,35 @@ export class PaperMesh {
     }
 
     this.preventCrossing();
+    if (!this.isValidShape()) {
+      p.set(old);
+      if (grab) grab.target.set ? grab.target.set(previousTarget) : grab.target.splice(0, 3, ...previousTarget);
+      return;
+    }
 
     if (grab) for (const hinge of this.hinges) this.bend(hinge, 0, profile.plastic);
-    if (!this.pinned) this.center(grab ? .22 : .12);
+    if (!this.pinned && !grab) this.center(.04);
+  }
+
+  isValidShape() {
+    const p = this.positions, old = this.previous, triangles = this.triangles;
+    for (const { a, b, rest } of this.springs) {
+      const length = Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
+      if (length > rest * 2 || length < rest * .16) return false;
+    }
+      for (let t = 0; t < triangles.length; t += 3) {
+        const a = triangles[t] * 3, b = triangles[t + 1] * 3, c = triangles[t + 2] * 3;
+        const normal = (array) => {
+          const x = array[b] - array[a], y = array[b + 1] - array[a + 1], z = array[b + 2] - array[a + 2];
+          const u = array[c] - array[a], v = array[c + 1] - array[a + 1], w = array[c + 2] - array[a + 2];
+          return [y * w - z * v, z * u - x * w, x * v - y * u];
+        };
+        const before = normal(old), after = normal(p);
+        const priorArea = Math.hypot(...before), area = Math.hypot(...after);
+        const alignment = before[0] * after[0] + before[1] * after[1] + before[2] * after[2];
+        if (area < this.spacing * this.spacing * .06 || alignment < -priorArea * area * .35) return false;
+      }
+    return true;
   }
 
   preventCrossing() {
