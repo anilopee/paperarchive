@@ -3,15 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f5ee">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="3D-мокап постера из бумаги. Сгибайте и вращайте лист, затем сохраняйте его проекцию в PNG.">
-  <title>СДВИГ — 3D-бумага</title>
+  <title>paper archive</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="paper.css">
-  <script type="module" src="paper.js"></script>
+  <link rel="stylesheet" href="archive.css">
+  <link rel="preload" href="assets/EmoticalTypeface.otf" as="font" type="font/otf" crossorigin>
+  <script type="module" src="archive.js"></script>
 </head>
 <body>
   <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-menu" viewBox="0 0 42 36"><path d="M3 4Q20 5.8 38 4.5M4 17.4Q22 17.8 38 19M3 31Q20 32.6 38 31.7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol>
     <symbol id="i-mark" viewBox="0 0 24 24"><path d="M3 5.5h14M7 12h14M3 18.5h14" stroke-width="2.2"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
@@ -23,11 +26,31 @@
     <symbol id="i-view" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><circle cx="12" cy="12" r="2"/></symbol>
   </svg>
 
-  <header class="topbar"><div class="page-width topbar-content">
-    <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg></span>СДВИГ</div>
-  </div></header>
+  <header class="archive-header">
+    <button class="menu-trigger" id="open-menu" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="archive-menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="wordmark" lang="en">paper archive</span>
+  </header>
 
-  <main class="page-width paper-page">
+  <main class="archive-home" id="home" aria-label="Главная">
+    <div id="paper-table" aria-hidden="true"></div>
+    <a class="start" href="#editor" lang="en"><svg viewBox="0 0 326 122" preserveAspectRatio="none" aria-hidden="true"><path d="M2 1Q67 5 307 7Q313 7 313 13L325 116Q327 122 318 122L10 114Q5 114 5 108L1 4Q0 1 2 1Z"/></svg><span>start</span></a>
+  </main>
+
+  <dialog id="archive-menu" aria-labelledby="menu-title">
+    <div class="menu-head">
+      <button class="menu-trigger" id="close-menu" type="button" aria-label="Закрыть меню" autofocus><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <h2 id="menu-title">меню</h2>
+    </div>
+    <nav aria-label="Основная навигация">
+      <a href="#home">главная</a>
+      <a href="#editor">редактор</a>
+      <button type="button" data-pending="Архив">мой архив</button>
+      <button type="button" data-pending="Страница об авторе">об авторе</button>
+    </nav>
+    <p id="menu-note" role="status"></p>
+  </dialog>
+
+  <main class="page-width paper-page" id="editor" hidden>
     <section class="intro" aria-labelledby="title">
       <div><h1 id="title">Бумага в 3D</h1><p>Зажмите лист, потяните за край или за середину. Складки останутся, когда отпустите.</p></div>
       <button type="button" class="button upload" id="paper-upload"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Открыть изображение</button>

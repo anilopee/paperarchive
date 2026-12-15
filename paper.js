@@ -89,8 +89,7 @@ function setImage(image, label, filename, preFolded) {
   requestFrame();
 }
 
-function getView() {
-  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+function getView(aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)) {
   const span = Math.max(mesh.height, mesh.width / aspect);
   return { ...cameraBasis(camera.yaw, camera.pitch), distance: (span * 2.04 + .32) / camera.zoom, aspect };
 }
@@ -101,7 +100,7 @@ function requestFrame() {
 
 function frame(now) {
   animation = 0;
-  if (!renderer || !mesh || recording) return;
+  if (!renderer || !mesh || recording || !canvas.clientWidth) return;
   const pulling = gesture?.type === 'pull' && gesture.changed && gesture.steps > 0;
   const grab = pulling ? gesture.grab : releaseGrab;
   const active = grab || settle > 0;
@@ -303,6 +302,7 @@ undo.addEventListener('click', () => {
   requestFrame();
 });
 document.addEventListener('keydown', event => {
+  if (!canvas.clientWidth || document.querySelector('dialog[open]')) return;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === 'KeyZ' && !undo.disabled) {
     event.preventDefault();
     undo.click();
@@ -502,6 +502,7 @@ for (const button of document.querySelectorAll('[data-video]')) button.addEventL
   report('Записываем видео…');
   const original = mesh.snapshot();
   const initialCamera = { ...camera };
+  const previewAspect = canvas.clientWidth / canvas.clientHeight;
   const frames = motion.map(points => points.slice());
   const output = document.createElement('canvas');
   output.width = 1280;
@@ -535,7 +536,7 @@ for (const button of document.querySelectorAll('[data-video]')) button.addEventL
         canvas.width = output.width;
         canvas.height = output.height;
         renderer.updateGeometry();
-        const view = getView();
+        const view = getView(previewAspect);
         renderer.draw(view, output.width / output.height);
         context.fillStyle = backgroundColor.value;
         context.fillRect(0, 0, output.width, output.height);
