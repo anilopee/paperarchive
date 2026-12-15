@@ -1,11 +1,12 @@
 const SHEET_SPAN = 2.65;
-const CELLS = 34;
+const CELLS = 46;
 const STEPS = 5;
 const TAU = Math.PI * 2;
+const cellKey = (x, y, z) => (x * 73856093 ^ y * 19349663 ^ z * 83492791) & 8191;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const PROFILES = {
-  matte: { bend: .24, yield: .20, plastic: .24, damping: .75, gravity: 1.24 },
-  gloss: { bend: .27, yield: .17, plastic: .26, damping: .75, gravity: 1.24 },
+  matte: { bend: .24, yield: .14, plastic: .34, damping: .62, gravity: 1.24 },
+  gloss: { bend: .27, yield: .12, plastic: .36, damping: .65, gravity: 1.24 },
   vinyl: { bend: .16, yield: .50, plastic: .035, damping: .83, gravity: 1.35 },
   tulle: { bend: .025, yield: 1.1, plastic: .008, damping: .88, gravity: 2.0 },
   wrap: { bend: .32, yield: .14, plastic: .29, damping: .73, gravity: 1.1 },
@@ -27,6 +28,16 @@ export class PaperMesh {
     this.normals = new Float32Array(count * 3);
     this.uv = new Float32Array(count * 2);
     this.weights = new Float32Array(count).fill(1);
+    this.cellHeads = new Int32Array(8192);
+    this.nextVertex = new Int32Array(count * 27);
+    this.vertexIds = new Uint16Array(count * 27);
+    this.tested = new Int32Array(count * 3);
+    this.sweepMin = new Float32Array(count * 3);
+    this.sweepMax = new Float32Array(count * 3);
+    this.faceMin = new Float32Array(3);
+    this.faceMax = new Float32Array(3);
+    this.cellMin = new Int32Array(3);
+    this.cellMax = new Int32Array(3);
     this.pins = [0, this.cols - 1];
     this.springs = [];
     this.hinges = [];
@@ -163,18 +174,21 @@ export class PaperMesh {
 
   grip(hit) {
     const { pos, uv } = hit;
-    const r = Math.max(.20, this.spacing * 3);
+    const r = Math.max(.15, this.spacing * 2.5);
+    const spread = this.material === 'tulle' ? .35 : this.material === 'vinyl' ? .42 : .5;
     const vertices = [];
+    const nearby = [];
     for (let i = 0; i < this.weights.length; i++) {
       if (!this.weights[i]) continue;
       const d = Math.hypot((this.uv[i * 2] - uv[0]) * this.width, (this.uv[i * 2 + 1] - uv[1]) * this.height);
-      if (d >= r) continue;
       const j = i * 3;
+      if (d < spread) nearby.push({ i: j, falloff: (1 - (d / spread) ** 2) ** 2 });
+      if (d >= r) continue;
       const p = this.positions;
       const weight = .82 * (1 - (d / r) ** 2) ** 2;
       vertices.push({ i: j, weight, x: p[j] - pos[0], y: p[j + 1] - pos[1], z: p[j + 2] - pos[2] });
     }
-    return { vertices, target: pos.slice(), goal: pos.slice() };
+    return { vertices, nearby, contact: hit.contact, target: pos.slice(), goal: pos.slice() };
   }
 
   step(grab, dt) {
@@ -182,8 +196,7 @@ export class PaperMesh {
     const old = this.previous;
     const w = this.weights;
     const profile = PROFILES[this.material] || PROFILES.matte;
-    const previousTarget = grab ? grab.target.slice() : null;
-    const retainedVelocity = grab ? Math.max(.8, profile.damping) : profile.damping;
+    const retainedVelocity = profile.damping * (grab ? .88 : .7);
     const bendStrength = profile.bend * (.55 + this.stiffness);
     for (let i = 0; i < p.length; i++) {
       if (!w[(i / 3) | 0]) continue;
@@ -195,7 +208,15 @@ export class PaperMesh {
 
     if (grab) {
       const d = Math.hypot(grab.goal[0] - grab.target[0], grab.goal[1] - grab.target[1], grab.goal[2] - grab.target[2]);
-      const rate = Math.min(.35, this.spacing * .45 / Math.max(.001, d));
+      const rate = Math.min(1, this.spacing * 2.4 / Math.max(.001, d));
+      // Move the neighbourhood with the contact before solving springs. A fast
+      // pointer no longer stretches just the few edges touching the grip.
+      for (const { i, falloff } of grab.nearby) {
+        for (let j = 0; j < 3; j++) {
+          const delta = (grab.goal[j] - grab.target[j]) * rate;
+          p[i + j] += (delta - (p[i + j] - old[i + j])) * falloff;
+        }
+      }
       for (let j = 0; j < 3; j++) grab.target[j] += (grab.goal[j] - grab.target[j]) * rate;
     }
 
@@ -212,8 +233,10 @@ export class PaperMesh {
         p[a] += dx * change * wa; p[a + 1] += dy * change * wa; p[a + 2] += dz * change * wa;
         p[b] -= dx * change * wb; p[b + 1] -= dy * change * wb; p[b + 2] -= dz * change * wb;
       }
-      for (const hinge of this.hinges) this.bend(hinge, bendStrength, 0);
-      if (grab) {
+      if (iteration % 2 === 0) {
+        for (const hinge of this.hinges) this.bend(hinge, bendStrength * 1.5, 0);
+      }
+      if (grab && iteration < STEPS - 1) {
         for (const point of grab.vertices) {
           const { i, weight, x, y, z } = point;
           p[i] += (grab.target[0] + x - p[i]) * weight;
@@ -221,7 +244,6 @@ export class PaperMesh {
           p[i + 2] += (grab.target[2] + z - p[i + 2]) * weight;
         }
       }
-      if (iteration === STEPS - 1) this.separateLayers();
       if (this.pinned) {
         for (const vertex of this.pins) {
           const i = vertex * 3;
@@ -231,138 +253,145 @@ export class PaperMesh {
     }
 
     this.preventCrossing();
-    if (!this.isValidShape()) {
-      // Keep the largest safe part of this step. Rejecting the whole mesh whenever
-      // one triangle exceeds a limit otherwise locks every later gesture.
-      const proposed = p.slice();
-      let lower = 0;
-      let upper = 1;
-      for (let attempt = 0; attempt < 9; attempt++) {
-        const fraction = (lower + upper) / 2;
-        for (let i = 0; i < p.length; i++) p[i] = old[i] + (proposed[i] - old[i]) * fraction;
-        if (this.isValidShape()) lower = fraction;
-        else upper = fraction;
-      }
-      for (let i = 0; i < p.length; i++) p[i] = old[i] + (proposed[i] - old[i]) * lower;
-      if (grab) {
-        for (let i = 0; i < 3; i++) grab.target[i] = previousTarget[i] + (grab.target[i] - previousTarget[i]) * lower;
+    this.repairFolds();
+    if (grab?.contact && !this.pinned) {
+      // When a fold resists the cursor, let the free sheet slide by the
+      // remaining distance. This preserves edge lengths and contact spacing.
+      const { a, b, c, u, v } = grab.contact;
+      for (let k = 0; k < 3; k++) {
+        const picked = p[a+k] * (1-u-v) + p[b+k] * u + p[c+k] * v;
+        const shift = grab.target[k] - picked;
+        for (let j = k; j < p.length; j += 3) {
+          p[j] += shift;
+          old[j] += shift;
+        }
       }
     }
-
     if (grab) for (const hinge of this.hinges) this.bend(hinge, 0, profile.plastic);
     if (!this.pinned && !grab) this.center(.04);
   }
 
-  isValidShape() {
-    const p = this.positions, old = this.previous, triangles = this.triangles;
-    for (const { a, b, rest } of this.springs) {
-      const length = Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
-      if (length > rest * 2 || length < rest * .16) return false;
-    }
-      for (let t = 0; t < triangles.length; t += 3) {
-        const a = triangles[t] * 3, b = triangles[t + 1] * 3, c = triangles[t + 2] * 3;
-        const normal = (array) => {
-          const x = array[b] - array[a], y = array[b + 1] - array[a + 1], z = array[b + 2] - array[a + 2];
-          const u = array[c] - array[a], v = array[c + 1] - array[a + 1], w = array[c + 2] - array[a + 2];
-          return [y * w - z * v, z * u - x * w, x * v - y * u];
-        };
-        const before = normal(old), after = normal(p);
-        const priorArea = Math.hypot(...before), area = Math.hypot(...after);
-        const alignment = before[0] * after[0] + before[1] * after[1] + before[2] * after[2];
-        if (area < this.spacing * this.spacing * .06 || alignment < -priorArea * area * .35) return false;
+  repairFolds() {
+    // Limit only the failing face. Preserve translation, including the motion
+    // of the grip, when blending its two edge vectors with their previous values.
+    const p = this.positions, old = this.previous, tri = this.triangles;
+    const minArea = this.width * this.height / ((this.cols - 1) * (this.rows - 1)) * .18;
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      for (let t = 0; t < tri.length; t += 3) {
+        const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3;
+        const x = p[b] - p[a], y = p[b+1] - p[a+1], z = p[b+2] - p[a+2];
+        const u = p[c] - p[a], v = p[c+1] - p[a+1], w = p[c+2] - p[a+2];
+        const nx = y*w - z*v, ny = z*u - x*w, nz = x*v - y*u;
+        const X = old[b] - old[a], Y = old[b+1] - old[a+1], Z = old[b+2] - old[a+2];
+        const U = old[c] - old[a], V = old[c+1] - old[a+1], W = old[c+2] - old[a+2];
+        if (nx*nx + ny*ny + nz*nz >= minArea*minArea &&
+            nx*(Y*W - Z*V) + ny*(Z*U - X*W) + nz*(X*V - Y*U) > 0) continue;
+        for (let k = 0; k < 3; k++) {
+          const shift = (p[a+k] - old[a+k] + p[b+k] - old[b+k] + p[c+k] - old[c+k]) / 3;
+          p[a+k] += .65 * (old[a+k] + shift - p[a+k]);
+          p[b+k] += .65 * (old[b+k] + shift - p[b+k]);
+          p[c+k] += .65 * (old[c+k] + shift - p[c+k]);
+        }
+        changed = true;
       }
-    return true;
+      for (const { a, b, rest } of this.springs) {
+        const x = p[b] - p[a], y = p[b+1] - p[a+1], z = p[b+2] - p[a+2];
+        const d2 = x*x + y*y + z*z;
+        if (d2 >= .36 * rest*rest && d2 <= 1.96 * rest*rest) continue;
+        const delta = .5 * (1 - rest / Math.sqrt(Math.max(1e-14, d2)));
+        p[a] += x*delta; p[a+1] += y*delta; p[a+2] += z*delta;
+        p[b] -= x*delta; p[b+1] -= y*delta; p[b+2] -= z*delta;
+        changed = true;
+      }
+      if (!changed) break;
+    }
   }
 
   preventCrossing() {
-    const p = this.positions, old = this.previous, triangles = this.triangles;
-    const size = this.spacing * 2.5;
-    const cells = new Map();
-    const key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
-    for (let t = 0; t < triangles.length; t += 3) {
-      const a = triangles[t] * 3, b = triangles[t + 1] * 3, c = triangles[t + 2] * 3;
-      const lo = [], hi = [];
-      for (let axis = 0; axis < 3; axis++) {
-        lo[axis] = Math.floor(Math.min(p[a + axis], p[b + axis], p[c + axis]) / size);
-        hi[axis] = Math.floor(Math.max(p[a + axis], p[b + axis], p[c + axis]) / size);
+    const p = this.positions, old = this.previous, tri = this.triangles;
+    const { cellHeads, nextVertex, vertexIds, tested, sweepMin, sweepMax, faceMin, faceMax } = this;
+    const size = this.spacing * 1.28;
+    const thickness = this.spacing * .21;
+    cellHeads.fill(-1);
+    tested.fill(-1);
+    // Each swept vertex occupies at most 3 cells per axis. Reuse storage across
+    // frames instead of allocating a set and vectors for every contact test.
+    let entry = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      for (let j = i; j < i + 3; j++) {
+        p[j] = clamp(p[j], old[j] - 1.99*size, old[j] + 1.99*size);
+        sweepMin[j] = Math.min(p[j], old[j]);
+        sweepMax[j] = Math.max(p[j], old[j]);
       }
-      for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) {
-        const k = key(x, y, z);
-        if (!cells.has(k)) cells.set(k, []);
-        cells.get(k).push(t);
+      const x0 = Math.floor(sweepMin[i] / size), x1 = Math.floor(sweepMax[i] / size);
+      const y0 = Math.floor(sweepMin[i+1] / size), y1 = Math.floor(sweepMax[i+1] / size);
+      const z0 = Math.floor(sweepMin[i+2] / size), z1 = Math.floor(sweepMax[i+2] / size);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+        const key = cellKey(x,y,z);
+        nextVertex[entry] = cellHeads[key];
+        vertexIds[entry] = i;
+        cellHeads[key] = entry++;
       }
     }
-    for (let v = 0; v < this.weights.length; v++) {
-      if (!this.weights[v]) continue;
-      const i = v * 3;
-      const delta = [p[i] - old[i], p[i + 1] - old[i + 1], p[i + 2] - old[i + 2]];
-      if (Math.hypot(...delta) < 1e-7) continue;
-      const lo = [], hi = [];
-      for (let axis = 0; axis < 3; axis++) {
-        lo[axis] = Math.floor(Math.min(p[i + axis], old[i + axis]) / size);
-        hi[axis] = Math.floor(Math.max(p[i + axis], old[i + axis]) / size);
+    const lo = this.cellMin, hi = this.cellMax;
+    for (let t = 0; t < tri.length; t += 3) {
+      const a = tri[t]*3, b = tri[t+1]*3, c = tri[t+2]*3;
+      for (let k = 0; k < 3; k++) {
+        faceMin[k] = Math.min(sweepMin[a+k], sweepMin[b+k], sweepMin[c+k]) - thickness;
+        faceMax[k] = Math.max(sweepMax[a+k], sweepMax[b+k], sweepMax[c+k]) + thickness;
+        lo[k] = Math.floor(faceMin[k] / size);
+        hi[k] = Math.floor(faceMax[k] / size);
       }
-      const tested = new Set();
-      let first = 1;
+      const col = tri[t] % this.cols, row = Math.floor(tri[t] / this.cols);
       for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) {
-        for (const t of cells.get(key(x, y, z)) || []) {
-          if (tested.has(t)) continue;
-          tested.add(t);
-          const vertices = [triangles[t], triangles[t + 1], triangles[t + 2]];
-          if (vertices.some(n => Math.abs(Math.floor(n / this.cols) - Math.floor(v / this.cols)) <= 2 && Math.abs(n % this.cols - v % this.cols) <= 2)) continue;
-          const a = vertices[0] * 3, b = vertices[1] * 3, c = vertices[2] * 3;
-          const e1 = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]];
-          const e2 = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]];
-          const h = [delta[1] * e2[2] - delta[2] * e2[1], delta[2] * e2[0] - delta[0] * e2[2], delta[0] * e2[1] - delta[1] * e2[0]];
-          const determinant = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
-          if (Math.abs(determinant) < 1e-9) continue;
-          const s = [old[i] - p[a], old[i + 1] - p[a + 1], old[i + 2] - p[a + 2]];
-          const u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / determinant;
-          if (u < 0 || u > 1) continue;
-          const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]];
-          const w = (delta[0] * q[0] + delta[1] * q[1] + delta[2] * q[2]) / determinant;
-          if (w < 0 || u + w > 1) continue;
-          const hit = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / determinant;
-          if (hit > 0 && hit < first) first = hit;
+        for (let link = cellHeads[cellKey(x,y,z)]; link !== -1; link = nextVertex[link]) {
+          const i = vertexIds[link];
+          if (tested[i] === t) continue;
+          tested[i] = t;
+          if (sweepMax[i] < faceMin[0] || sweepMin[i] > faceMax[0] ||
+              sweepMax[i+1] < faceMin[1] || sweepMin[i+1] > faceMax[1] ||
+              sweepMax[i+2] < faceMin[2] || sweepMin[i+2] > faceMax[2]) continue;
+          const v = i / 3;
+          if (Math.abs(v % this.cols - col) <= 2 && Math.abs(Math.floor(v / this.cols) - row) <= 2) continue;
+          this.resolveContact(i, a, b, c, thickness);
         }
-      }
-      if (first < 1) {
-        const safe = Math.max(0, first - .04);
-        for (let axis = 0; axis < 3; axis++) p[i + axis] = old[i + axis] + delta[axis] * safe;
       }
     }
   }
 
-  separateLayers() {
-    const positions = this.positions;
-    const separation = this.spacing * .45;
-    const cells = new Map();
-    const cellKey = (x, y, z) => (x + 1024) * 4194304 + (y + 1024) * 2048 + z + 1024;
-    for (let vertex = 0; vertex < this.weights.length; vertex++) {
-      const i = vertex * 3;
-      const x = Math.floor(positions[i] / separation);
-      const y = Math.floor(positions[i + 1] / separation);
-      const z = Math.floor(positions[i + 2] / separation);
-      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
-        const neighbours = cells.get(cellKey(x + dx, y + dy, z + dz));
-        if (!neighbours) continue;
-        for (const other of neighbours) {
-          const row = Math.floor(vertex / this.cols), otherRow = Math.floor(other / this.cols);
-          if (Math.abs(row - otherRow) <= 2 && Math.abs(vertex % this.cols - other % this.cols) <= 2) continue;
-          const j = other * 3;
-          const vx = positions[i] - positions[j], vy = positions[i + 1] - positions[j + 1], vz = positions[i + 2] - positions[j + 2];
-          const distance = Math.hypot(vx, vy, vz);
-          const total = this.weights[vertex] + this.weights[other];
-          if (distance >= separation || distance < 1e-8 || !total) continue;
-          const correction = (separation - distance) / distance / total;
-          const wa = this.weights[vertex] * correction, wb = this.weights[other] * correction;
-          positions[i] += vx * wa; positions[i + 1] += vy * wa; positions[i + 2] += vz * wa;
-          positions[j] -= vx * wb; positions[j + 1] -= vy * wb; positions[j + 2] -= vz * wb;
-        }
-      }
-      const key = cellKey(x, y, z);
-      if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push(vertex);
+  resolveContact(i, a, b, c, thickness) {
+    const p = this.positions, old = this.previous;
+    const x = p[b] - p[a], y = p[b+1] - p[a+1], z = p[b+2] - p[a+2];
+    const u = p[c] - p[a], v = p[c+1] - p[a+1], w = p[c+2] - p[a+2];
+    const nx = y*w - z*v, ny = z*u - x*w, nz = x*v - y*u;
+    const area2 = nx*nx + ny*ny + nz*nz;
+    if (area2 < 1e-14) return;
+    let dx = p[i] - p[a], dy = p[i+1] - p[a+1], dz = p[i+2] - p[a+2];
+    const distance = dx*nx + dy*ny + dz*nz;
+    // Measure both ends relative to the moving face so translating an entire
+    // fold does not register collisions with its own previous position.
+    const ox = old[i] - old[a], oy = old[i+1] - old[a+1], oz = old[i+2] - old[a+2];
+    const prior = ox*nx + oy*ny + oz*nz;
+    const sign = prior < 0 ? -1 : 1;
+    const gap = thickness * Math.sqrt(area2);
+    if (sign * distance >= gap) return;
+    if (prior * distance < 0) {
+      const f = distance / (distance - prior);
+      dx += (ox - dx) * f; dy += (oy - dy) * f; dz += (oz - dz) * f;
+    }
+    const s = ((dy*w-dz*v)*nx + (dz*u-dx*w)*ny + (dx*v-dy*u)*nz) / area2;
+    const r = ((y*dz-z*dy)*nx + (z*dx-x*dz)*ny + (x*dy-y*dx)*nz) / area2;
+    const q = 1 - s - r;
+    if (s < -.04 || r < -.04 || q < -.04) return;
+    const correctionDepth = clamp(sign * gap - distance, -3*gap, 3*gap);
+    const scale = correctionDepth / (area2 * (1 + q*q + s*s + r*r));
+    for (let k = 0; k < 3; k++) {
+      const correction = scale * (k === 0 ? nx : k === 1 ? ny : nz);
+      p[i+k] += correction;
+      p[a+k] -= q * correction;
+      p[b+k] -= s * correction;
+      p[c+k] -= r * correction;
     }
   }
 

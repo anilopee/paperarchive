@@ -54,7 +54,10 @@ export function pickPaper(mesh, x, y, view, aspect) {
     const uv = [0, 0];
     for (let j = 0; j < 2; j++) uv[j] = mesh.uv[indices[i] * 2 + j] * (1 - u - v)
       + mesh.uv[indices[i + 1] * 2 + j] * u + mesh.uv[indices[i + 2] * 2 + j] * v;
-    hit = { pos: origin.map((value, j) => value + dir[j] * depth), uv, depth };
+    hit = {
+      pos: origin.map((value, j) => value + dir[j] * depth), uv, depth,
+      contact: { a, b, c, u, v },
+    };
   }
   return hit;
 }
@@ -119,6 +122,7 @@ precision highp float;
 uniform sampler2D uImage, uShadow, uPaper;
 uniform vec3 uEye;
 uniform float uEdge, uShadowStep, uMatte, uMaterial;
+uniform bool uInteracting;
 ${SUN}
 in vec3 vPosition, vNormal;
 in vec2 vUV;
@@ -134,6 +138,12 @@ float shade(vec3 normal) {
   vec3 p = sunProject(vPosition) * 0.5 + 0.5;
   if (min(p.x, p.y) < 0.0 || max(p.x, p.y) > 1.0) return 1.0;
   float bias = 0.0017 + 0.0022 * (1.0 - abs(dot(normal, uSun)));
+  if (uInteracting) {
+    vec2 d = vec2(1.45 * uShadowStep, 0.0);
+    vec4 depths = vec4(texture(uShadow, p.xy + d.xy).r, texture(uShadow, p.xy - d.xy).r,
+                       texture(uShadow, p.xy + d.yx).r, texture(uShadow, p.xy - d.yx).r);
+    return dot(step(vec4(p.z - bias), depths), vec4(.25));
+  }
   float lit = 0.0;
   for (int y = -2; y <= 2; y++) {
     for (int x = -2; x <= 2; x++) {
@@ -334,7 +344,7 @@ export class PaperView {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  draw(view, aspect, crop = IDENTITY_CROP, edges = true) {
+  draw(view, aspect, crop = IDENTITY_CROP, edges = true, interacting = false) {
     const { gl, canvas } = this;
     const { program, uniform } = this.paperProgram;
     gl.bindVertexArray(this.meshVAO);
@@ -349,6 +359,7 @@ export class PaperView {
     gl.uniform1f(uniform('uDistance'), view.distance);
     gl.uniform1f(uniform('uOrtho'), view.orthographic ? 1 : 0);
     gl.uniform1f(uniform('uShadowStep'), 1.8 / this.shadowSize);
+    gl.uniform1i(uniform('uInteracting'), interacting ? 1 : 0);
     const half = view.orthographic ? 1.6 : FOV;
     gl.uniform2f(uniform('uHalf'), half * aspect, half);
     gl.activeTexture(gl.TEXTURE0);

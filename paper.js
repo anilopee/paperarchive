@@ -102,12 +102,18 @@ function requestFrame() {
 function frame(now) {
   animation = 0;
   if (!renderer || !mesh || recording) return;
-  const grab = gesture?.changed && gesture.type === 'pull' ? gesture.grab : releaseGrab;
+  const pulling = gesture?.type === 'pull' && gesture.changed && gesture.steps > 0;
+  const grab = pulling ? gesture.grab : releaseGrab;
   const active = grab || settle > 0;
   const elapsed = lastFrame ? clamp((now - lastFrame) / 1000, dt, .034) : dt;
   if (active) {
     mesh.step(grab, dt);
-    if (releaseGrab && --releaseSteps <= 0) releaseGrab = null;
+    const reached = grab && grab.target.every((v, i) => Math.abs(v - grab.goal[i]) < .001);
+    if (pulling && reached) gesture.steps--;
+    if (releaseGrab && (--releaseSteps <= 0 || reached)) {
+      releaseGrab = null;
+      mesh.previous.set(mesh.positions);
+    }
     settle = Math.max(0, settle - elapsed);
     geometryDirty = true;
     if (motion.length >= 240) motion.splice(1, 1);
@@ -115,7 +121,7 @@ function frame(now) {
   }
   lastFrame = active ? now : 0;
   renderScene();
-  if (releaseGrab || gesture?.changed || settle > 0) requestFrame();
+  if (releaseGrab || gesture?.steps > 0 || settle > 0) requestFrame();
 }
 
 function renderScene() {
@@ -132,7 +138,8 @@ function renderScene() {
     geometryDirty = false;
   }
   const view = getView();
-  renderer.draw(view, view.aspect);
+  const interacting = gesture?.steps > 0 || gesture?.type === 'orbit' || releaseGrab || settle > 0;
+  renderer.draw(view, view.aspect, undefined, true, Boolean(interacting));
   if (gesture?.type === 'pull' && gesture.changed) {
     positionMarker(cursor, gesture.grab.target, view);
     cursor.hidden = false;
@@ -166,6 +173,12 @@ canvas.addEventListener('pointerdown', event => {
   const point = pointOnScene(event);
   const canPull = event.button === 0;
   const hit = canPull ? pickPaper(mesh, point.x, point.y, view, view.aspect) : null;
+  if (hit) {
+    // Freeze residual motion at the instant of picking, even before the
+    // pointer crosses the drag threshold.
+    settle = 0;
+    mesh.previous.set(mesh.positions);
+  }
   gesture = hit ? { type: 'pull', grab: mesh.grip(hit), hit, view, point, x: event.clientX, y: event.clientY }
     : { type: 'orbit', yaw: camera.yaw, pitch: camera.pitch, x: event.clientX, y: event.clientY };
   gesture.id = event.pointerId;
@@ -194,14 +207,15 @@ function track(event) {
   const { hit, view, point, grab } = gesture;
   const to = pointOnScene(event);
   const span = Math.min(mesh.width, mesh.height);
-  const movement = Math.hypot(to.x - point.x, to.y - point.y);
-  const lift = Math.min(.5, movement * .53) * Math.min(1, span);
-  const target = screenPoint(to.x, to.y, hit.depth, view, view.aspect);
+  const movement = Math.hypot((to.x - point.x) * view.aspect, to.y - point.y);
+  const lift = Math.min(.55, movement * .82) * Math.min(1, span);
+  gesture.steps = 4;
+  const target = screenPoint(to.x, to.y, hit.depth - (event.shiftKey ? 0 : lift), view, view.aspect);
   const liftDepth = clamp((point.y - to.y) * -.92, -.95, 1.25);
   for (let i = 0; i < 3; i++) {
     const value = event.shiftKey
       ? hit.pos[i] + view.forward[i] * liftDepth + (target[i] - hit.pos[i]) * .2
-      : target[i] + view.forward[i] * lift;
+      : target[i];
     grab.goal[i] = clamp(value, -2.9, 2.9);
   }
   requestFrame();
@@ -213,8 +227,8 @@ function release(event, finish) {
   if (finish) track(event);
   if (gesture.type === 'pull' && gesture.changed) {
     releaseGrab = gesture.grab;
-    releaseSteps = 4;
-    settle = .45;
+    releaseSteps = finish ? 8 : 1;
+    settle = .25;
   }
   gesture = null;
   stage.classList.remove('is-grabbing');
@@ -224,6 +238,9 @@ function release(event, finish) {
 canvas.addEventListener('pointerup', event => release(event, true));
 canvas.addEventListener('pointercancel', event => release(event, false));
 canvas.addEventListener('lostpointercapture', event => release(event, false));
+window.addEventListener('blur', () => {
+  if (gesture) release({ pointerId: gesture.id }, false);
+});
 canvas.addEventListener('contextmenu', event => event.preventDefault());
 canvas.addEventListener('wheel', event => {
   if (busy || !mesh || gesture) return;
@@ -252,10 +269,9 @@ canvas.addEventListener('keydown', event => {
     const grip = mesh.grip({ pos, uv: Array.from(mesh.uv.subarray(i * 2, i * 2 + 2)) });
     remember(mesh.snapshot());
     grip.goal = pos.map((value, j) => value + (view.right[j] * x + view.up[j] * y) * .26 + view.forward[j] * .1);
-    for (let step = 0; step < 12; step++) mesh.step(grip, dt);
-    motion.push(mesh.positions.slice());
-    geometryDirty = true;
-    settle = .45;
+    releaseGrab = grip;
+    releaseSteps = 4;
+    settle = .25;
     updateControls();
   } else {
     camera.yaw -= x * .12;
