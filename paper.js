@@ -21,12 +21,11 @@ const settings = { stiffness: .55, surface: 'matte' };
 const camera = { yaw: -.36, pitch: .16, zoom: 1 };
 const history = [];
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
-const dt = 1 / 90;
+const dt = 1 / 60;
 let mesh, renderer, source, gesture, paperTexture;
 let animation = 0;
 let settle = 0;
 let lastFrame = 0;
-let lag = 0;
 let geometryDirty = false;
 let fileRequest = 0;
 let dropDepth = 0;
@@ -34,6 +33,8 @@ let busy = true;
 let exporting = false;
 let motion = [];
 let recording = false;
+let releaseGrab = null;
+let releaseSteps = 0;
 
 if (navigator.platform.startsWith('Mac')) document.querySelector('#paper-undo-keys').textContent = '⌘Z';
 if (matchMedia('(pointer: coarse)').matches) document.querySelector('#paper-hints').textContent = 'Тяните лист пальцем · Вращайте за фон';
@@ -79,7 +80,8 @@ function setImage(image, label, filename, preFolded) {
   gesture = null;
   stage.classList.remove('is-grabbing');
   settle = 0;
-  lag = 0;
+  releaseGrab = null;
+  releaseSteps = 0;
   camera.yaw = -.36;
   camera.pitch = .16;
   camera.zoom = 1;
@@ -100,23 +102,20 @@ function requestFrame() {
 function frame(now) {
   animation = 0;
   if (!renderer || !mesh || recording) return;
-  const grab = gesture?.changed && gesture.type === 'pull' ? gesture.grab : null;
+  const grab = gesture?.changed && gesture.type === 'pull' ? gesture.grab : releaseGrab;
   const active = grab || settle > 0;
   const elapsed = lastFrame ? clamp((now - lastFrame) / 1000, dt, .034) : dt;
   if (active) {
-    lag = Math.min(lag + elapsed, dt * 3);
-    while (lag >= dt) {
-      mesh.step(grab, dt);
-      lag -= dt;
-    }
+    mesh.step(grab, dt);
+    if (releaseGrab && --releaseSteps <= 0) releaseGrab = null;
     settle = Math.max(0, settle - elapsed);
     geometryDirty = true;
     if (motion.length >= 240) motion.splice(1, 1);
     motion.push(mesh.positions.slice());
-  } else lag = 0;
+  }
   lastFrame = active ? now : 0;
   renderScene();
-  if (grab || settle > 0) requestFrame();
+  if (releaseGrab || gesture?.changed || settle > 0) requestFrame();
 }
 
 function renderScene() {
@@ -153,13 +152,15 @@ function pointOnScene(event) {
 }
 
 function remember(snapshot) {
-  history.push({ mesh: snapshot, motion: motion.map(frame => frame.slice()) });
+  history.push({ mesh: snapshot, motion: motion.slice() });
   if (history.length > 24) history.shift();
 }
 
 canvas.addEventListener('pointerdown', event => {
   if (!mesh || busy || recording || gesture || !event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
   event.preventDefault();
+  releaseGrab = null;
+  releaseSteps = 0;
   canvas.focus({ preventScroll: true });
   const view = getView();
   const point = pointOnScene(event);
@@ -211,10 +212,8 @@ function release(event, finish) {
   if (gesture?.id !== event.pointerId) return;
   if (finish) track(event);
   if (gesture.type === 'pull' && gesture.changed) {
-    // Take a few fixed steps even if the whole gesture landed between two animation frames.
-    for (let i = 0; i < 12; i++) mesh.step(gesture.grab, dt);
-    geometryDirty = true;
-    motion.push(mesh.positions.slice());
+    releaseGrab = gesture.grab;
+    releaseSteps = 4;
     settle = .45;
   }
   gesture = null;
@@ -276,6 +275,8 @@ for (const item of document.querySelectorAll('input[name="paper-surface"]')) ite
 });
 
 undo.addEventListener('click', () => {
+  releaseGrab = null;
+  releaseSteps = 0;
   const previous = history.pop();
   mesh.restore(previous.mesh);
   motion = previous.motion;
@@ -293,6 +294,8 @@ document.addEventListener('keydown', event => {
 });
 
 flat.addEventListener('click', () => {
+  releaseGrab = null;
+  releaseSteps = 0;
   remember(mesh.snapshot());
   mesh.reset();
   motion = [mesh.positions.slice()];

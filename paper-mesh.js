@@ -1,6 +1,6 @@
 const SHEET_SPAN = 2.65;
-const CELLS = 46;
-const STEPS = 6;
+const CELLS = 34;
+const STEPS = 5;
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const PROFILES = {
