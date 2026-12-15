@@ -232,9 +232,21 @@ export class PaperMesh {
 
     this.preventCrossing();
     if (!this.isValidShape()) {
-      p.set(old);
-      if (grab) grab.target.set ? grab.target.set(previousTarget) : grab.target.splice(0, 3, ...previousTarget);
-      return;
+      // Keep the largest safe part of this step. Rejecting the whole mesh whenever
+      // one triangle exceeds a limit otherwise locks every later gesture.
+      const proposed = p.slice();
+      let lower = 0;
+      let upper = 1;
+      for (let attempt = 0; attempt < 9; attempt++) {
+        const fraction = (lower + upper) / 2;
+        for (let i = 0; i < p.length; i++) p[i] = old[i] + (proposed[i] - old[i]) * fraction;
+        if (this.isValidShape()) lower = fraction;
+        else upper = fraction;
+      }
+      for (let i = 0; i < p.length; i++) p[i] = old[i] + (proposed[i] - old[i]) * lower;
+      if (grab) {
+        for (let i = 0; i < 3; i++) grab.target[i] = previousTarget[i] + (grab.target[i] - previousTarget[i]) * lower;
+      }
     }
 
     if (grab) for (const hinge of this.hinges) this.bend(hinge, 0, profile.plastic);
