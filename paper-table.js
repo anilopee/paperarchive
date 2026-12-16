@@ -1,20 +1,26 @@
-// Centers and visible paper diameters, measured as fractions of the sketches.
+// Loose clusters leave space around the title and the entrance to the editor.
 const desktop = [
-  [.15, -.055, .20], [.96, .065, .22], [0, .33, .20],
-  [.32, .47, .20], [.715, .30, .19], [.115, .918, .25], [.93, .84, .37],
+  [.06, .16, .30], [.22, .31, .12], [.18, .58, .24],
+  [.72, .36, .17], [.97, .80, .35], [.76, .86, .10], [.06, 1, .19],
 ];
 const phone = [
-  [1.01, .175, .38], [.045, .30, .46], [.84, .455, .43], [.09, .63, .45],
+  [.03, .27, .54], [.29, .36, .21], [.88, .53, .42], [.04, .76, .33],
 ];
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
 export function createPaperTable(table) {
-  const balls = desktop.map((_, index) => {
+  const sprites = Array.from({ length: 8 }, (_, index) => index);
+  const balls = desktop.map(() => {
+    const [index] = sprites.splice(Math.floor(Math.random() * sprites.length), 1);
     const element = document.createElement('div');
     element.className = 'paper-ball';
     element.style.backgroundPosition = (index % 4) * 100 / 3 + '% ' + Math.floor(index / 4) * 100 + '%';
     table.append(element);
-    return { element, x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0 };
+    return {
+      element, x: 0, y: 0, vx: 0, vy: 0, spin: 0, angle: Math.random() * Math.PI * 2,
+      offsetX: (Math.random() - .5) * .10, offsetY: (Math.random() - .5) * .12,
+      scale: .88 + Math.random() * .24,
+    };
   });
   let visible = [], layout, width = 0, height = 0;
   let enabled = false, frame = 0, previousTime = 0;
@@ -48,9 +54,9 @@ export function createPaperTable(table) {
       ball.element.hidden = index >= next.length;
       if (ball.element.hidden) return;
       const [x, y, diameter] = next[index];
-      ball.x = layout === next ? ball.x * w / width : x * w;
-      ball.y = layout === next ? ball.y * h / height : y * h;
-      ball.radius = diameter * scale / 2;
+      ball.x = layout === next ? ball.x * w / width : (x + ball.offsetX) * w;
+      ball.y = layout === next ? ball.y * h / height : (y + ball.offsetY) * h;
+      ball.radius = diameter * scale * ball.scale / 2;
       ball.size = ball.radius * 2.45; // The atlas includes room for contact shadows.
       ball.element.style.width = ball.element.style.height = ball.size + 'px';
     });

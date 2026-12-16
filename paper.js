@@ -466,6 +466,7 @@ download.addEventListener('click', async () => {
     if (!blob) throw new Error('PNG');
     saveLink.href = URL.createObjectURL(blob);
     saveLink.download = filename + '-бумага.png';
+    saveLink.textContent = 'Скачать готовый PNG';
     saveLink.hidden = false;
     saveLink.click();
     report('PNG готов.');
@@ -484,9 +485,24 @@ const backgroundColor = document.querySelector('#background-color');
 const backgroundFile = document.querySelector('#background-file');
 const backgroundClear = document.querySelector('#background-clear');
 let backgroundImage = null;
-let backgroundURL = null;
 let backgroundRequest = 0;
 
+function setBackground(color, image = null) {
+  const previous = backgroundImage;
+  backgroundImage = image;
+  editor.classList.toggle('has-background', Boolean(color));
+  editor.style.setProperty('--preview-color', color || '');
+  editor.style.setProperty('--preview-image', image ? 'url("' + image.src + '")' : '');
+  backgroundClear.hidden = !color;
+  if (previous) URL.revokeObjectURL(previous.src);
+}
+
+function selectBackgroundColor() {
+  backgroundRequest++;
+  setBackground(backgroundColor.value);
+}
+backgroundColor.addEventListener('input', selectBackgroundColor);
+backgroundColor.addEventListener('change', selectBackgroundColor);
 document.querySelector('#background-upload').addEventListener('click', () => backgroundFile.click());
 backgroundFile.addEventListener('change', async () => {
   const file = backgroundFile.files[0];
@@ -499,10 +515,7 @@ backgroundFile.addEventListener('change', async () => {
     image.src = url;
     await image.decode();
     if (request !== backgroundRequest) { URL.revokeObjectURL(url); return; }
-    if (backgroundURL) URL.revokeObjectURL(backgroundURL);
-    backgroundURL = url;
-    backgroundImage = image;
-    backgroundClear.hidden = false;
+    setBackground(backgroundColor.value, image);
     report();
   } catch {
     URL.revokeObjectURL(url);
@@ -511,10 +524,8 @@ backgroundFile.addEventListener('change', async () => {
 });
 backgroundClear.addEventListener('click', () => {
   backgroundRequest++;
-  if (backgroundURL) URL.revokeObjectURL(backgroundURL);
-  backgroundURL = null;
-  backgroundImage = null;
-  backgroundClear.hidden = true;
+  backgroundColor.value = '#ffffff';
+  setBackground(null);
 });
 
 videoToggle.addEventListener('click', () => {
@@ -543,60 +554,64 @@ for (const button of videoButtons) button.addEventListener('click', async () => 
   const original = mesh.snapshot();
   const initialCamera = { ...camera };
   const previewAspect = canvas.clientWidth / canvas.clientHeight;
-  const frames = motion.map(points => points.slice());
+  const frames = motion;
+  const image = backgroundImage;
+  const color = editor.style.getPropertyValue('--preview-color') || getComputedStyle(editor).backgroundColor;
   const output = document.createElement('canvas');
   output.width = 1280;
   output.height = 720;
-  const context = output.getContext('2d');
-  const stream = output.captureStream(30);
   const chunks = [];
-  let recorder;
+  let stream, recorder;
   try {
+    const context = output.getContext('2d');
+    if (!context) throw new Error('Canvas');
+    stream = output.captureStream(30);
     recorder = new MediaRecorder(stream, { mimeType: format, videoBitsPerSecond: 8000000 });
     recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-    const finished = new Promise((resolve, reject) => {
+    let recordingError;
+    const finished = new Promise(resolve => {
       recorder.onstop = resolve;
-      recorder.onerror = event => reject(event.error || new Error('Video recording failed'));
+      recorder.onerror = event => { recordingError = event.error || new Error('Video recording failed'); };
     });
     recorder.start();
     const duration = 6000;
-    const start = performance.now();
-    await new Promise(resolve => {
-      function draw(now) {
-        const progress = Math.min(1, (now - start) / duration);
-        if (button.dataset.video === 'rotate') camera.yaw = initialCamera.yaw + progress * Math.PI * 2;
-        else {
-          const phase = progress < .5 ? progress * 2 : (1 - progress) * 2;
-          const index = phase * (frames.length - 1);
-          const a = frames[Math.floor(index)];
-          const b = frames[Math.min(frames.length - 1, Math.ceil(index))];
-          const fraction = index - Math.floor(index);
-          for (let i = 0; i < mesh.positions.length; i++) mesh.positions[i] = a[i] + (b[i] - a[i]) * fraction;
-        }
-        canvas.width = output.width;
-        canvas.height = output.height;
-        renderer.updateGeometry();
-        const view = getView(previewAspect);
-        renderer.draw(view, output.width / output.height);
-        context.fillStyle = backgroundColor.value;
-        context.fillRect(0, 0, output.width, output.height);
-        if (backgroundImage) {
-          const scale = Math.max(output.width / backgroundImage.width, output.height / backgroundImage.height);
-          const width = backgroundImage.width * scale, height = backgroundImage.height * scale;
-          context.drawImage(backgroundImage, (output.width - width) / 2, (output.height - height) / 2, width, height);
-        }
-        context.drawImage(canvas, 0, 0);
-        if (progress < 1) requestAnimationFrame(draw);
-        else resolve();
+    canvas.width = output.width;
+    canvas.height = output.height;
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const start = await nextFrame();
+    let now = start;
+    while (true) {
+      if (recordingError) throw recordingError;
+      const progress = clamp((now - start) / duration, 0, 1);
+      if (button.dataset.video === 'rotate') camera.yaw = initialCamera.yaw + progress * Math.PI * 2;
+      else {
+        const phase = progress < .5 ? progress * 2 : (1 - progress) * 2;
+        const index = phase * (frames.length - 1);
+        const a = frames[Math.floor(index)], b = frames[Math.ceil(index)];
+        const fraction = index - Math.floor(index);
+        for (let i = 0; i < mesh.positions.length; i++) mesh.positions[i] = a[i] + (b[i] - a[i]) * fraction;
       }
-      requestAnimationFrame(draw);
-    });
+      renderer.updateGeometry();
+      renderer.draw(getView(previewAspect), output.width / output.height);
+      context.fillStyle = color;
+      context.fillRect(0, 0, output.width, output.height);
+      if (image) {
+        const scale = Math.max(output.width / image.width, output.height / image.height);
+        const width = image.width * scale, height = image.height * scale;
+        context.drawImage(image, (output.width - width) / 2, (output.height - height) / 2, width, height);
+      }
+      context.drawImage(canvas, 0, 0);
+      if (progress === 1) break;
+      now = await nextFrame();
+    }
     recorder.stop();
     await finished;
+    if (recordingError) throw recordingError;
     if (!chunks.length) throw new Error('Empty video');
     clearSaveLink();
     saveLink.href = URL.createObjectURL(new Blob(chunks, { type: format }));
     saveLink.download = source.filename + (button.dataset.video === 'rotate' ? '-поворот.webm' : '-смятие.webm');
+    saveLink.textContent = 'Скачать готовое видео';
     saveLink.hidden = false;
     saveLink.click();
     report('Видео готово · WebM');
@@ -604,7 +619,7 @@ for (const button of videoButtons) button.addEventListener('click', async () => 
     if (recorder?.state === 'recording') recorder.stop();
     report('Не удалось сохранить видео. Попробуйте ещё раз.', true);
   } finally {
-    stream.getTracks().forEach(track => track.stop());
+    stream?.getTracks().forEach(track => track.stop());
     mesh.restore(original);
     Object.assign(camera, initialCamera);
     recording = false;
