@@ -35,18 +35,21 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   pointer-events: auto;
 }
 .theme-switch button {
+  position: relative;
   width: clamp(44px, 4vw, 60px);
   height: clamp(44px, 4vw, 60px);
   display: grid;
   place-items: center;
-  background: var(--desk);
-  color: var(--pen);
-  border: 1.5px solid var(--pen);
-  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  border: 0;
   padding: 0;
 }
-.theme-switch svg { width: 64%; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-.theme-switch button[aria-pressed="true"] { color: var(--desk); background: var(--pen); }
+.theme-switch svg { width: 78%; aspect-ratio: 1; fill: currentColor; }
+.theme-switch button[aria-pressed="true"]::after {
+  content: ""; position: absolute; bottom: -3px; width: 48%; height: 3px;
+  border-bottom: 2px solid currentColor; border-radius: 50%; transform: rotate(-4deg);
+}
 .paper-page {
   position: fixed;
   inset: 0;
@@ -62,7 +65,8 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 }
 .paper-stage { grid-area: 2 / 1; position: relative; min-width: 0; min-height: 0; }
 .paper-page.has-background { background: var(--preview-color) var(--preview-image, none) center / cover no-repeat; }
-.in-editor:has(.has-background) .archive-header :is(.wordmark, .menu-trigger) { background: var(--desk); }
+.in-editor:has(.has-background) .archive-header { color: contrast-color(var(--header-ground)); }
+.in-editor:has(.has-background-image) .archive-header { color: white; mix-blend-mode: difference; }
 #paper-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .paper-page #paper-canvas:focus-visible { outline-offset: -4px; }
 .paper-stage.is-grabbing #paper-canvas { cursor: grabbing; }

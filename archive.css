@@ -61,10 +61,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  mix-blend-mode: multiply;
-  filter: contrast(1.05) brightness(1.015);
-  mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent), linear-gradient(to bottom, transparent, black 4%, black 96%, transparent);
-  mask-composite: intersect;
+  border-radius: 50%;
   background-image: url("assets/paper-balls.png");
   background-size: 400% 200%;
   pointer-events: none;

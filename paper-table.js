@@ -9,7 +9,9 @@ const phone = [
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
 export function createPaperTable(table) {
-  const sprites = Array.from({ length: 8 }, (_, index) => index);
+  // Width-to-height ratios for the individual folded sheets in the atlas.
+  const proportions = [1.32, .91, 1.13, .78, 1.06, 1.42, .85, 1.19];
+  const sprites = proportions.map((_, index) => index);
   const balls = desktop.map(() => {
     const [index] = sprites.splice(Math.floor(Math.random() * sprites.length), 1);
     const element = document.createElement('div');
@@ -18,6 +20,7 @@ export function createPaperTable(table) {
     table.append(element);
     return {
       element, x: 0, y: 0, vx: 0, vy: 0, spin: 0, angle: Math.random() * Math.PI * 2,
+      aspect: proportions[index], slant: (Math.random() - .5) * 17,
       offsetX: (Math.random() - .5) * .10, offsetY: (Math.random() - .5) * .12,
       scale: .88 + Math.random() * .24,
     };
@@ -29,7 +32,8 @@ export function createPaperTable(table) {
   function paint(ball) {
     const half = ball.size / 2;
     ball.element.style.transform = 'translate3d(' + (ball.x - half) + 'px,' + (ball.y - half)
-      + 'px,0) rotate(' + ball.angle + 'rad)';
+      + 'px,0) rotate(' + ball.angle + 'rad) skewX(' + ball.slant + 'deg) scale('
+      + Math.sqrt(ball.aspect) + ',' + 1 / Math.sqrt(ball.aspect) + ')';
   }
 
   function contain(ball) {

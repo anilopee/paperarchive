@@ -491,6 +491,8 @@ function setBackground(color, image = null) {
   const previous = backgroundImage;
   backgroundImage = image;
   editor.classList.toggle('has-background', Boolean(color));
+  editor.classList.toggle('has-background-image', Boolean(image));
+  document.body.style.setProperty('--header-ground', color || '');
   editor.style.setProperty('--preview-color', color || '');
   editor.style.setProperty('--preview-image', image ? 'url("' + image.src + '")' : '');
   backgroundClear.hidden = !color;
