@@ -1,10 +1,19 @@
-// Center, relative diameter, and atlas tile. Small scraps have the fewest folds.
+// The first four pieces are cropped from the supplied four-photo reference.
+const photos = [
+  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '0% 0%' },
+  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '100% 0%' },
+  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '0% 100%' },
+  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '100% 100%' },
+  { file: 'smooth', aspect: 2 / 3, size: '100% 100%', position: 'center', brightness: 1.055 },
+  { file: 'ruled', aspect: 612 / 506, size: '100% 100%', position: 'center' },
+];
+// Center, relative diameter, and photograph.
 const desktop = [
-  [.06, .16, .30, 5], [.22, .31, .12, 0], [.18, .58, .24, 6],
-  [.72, .36, .17, 2], [.97, .80, .35, 4], [.76, .86, .10, 1], [.06, 1, .19, 7],
+  [.06, .16, .30, 0], [.25, .35, .17, 5], [.15, .66, .26, 2],
+  [.70, .40, .24, 4], [.76, .88, .29, 3], [.98, .17, .24, 1],
 ];
 const phone = [
-  [.03, .27, .54, 4], [.29, .36, .21, 1], [.88, .53, .42, 6], [.04, .76, .33, 3],
+  [.03, .27, .54, 0], [.32, .39, .29, 5], [.88, .56, .42, 2], [.04, .79, .37, 3],
 ];
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
@@ -24,8 +33,7 @@ export function createPaperTable(table) {
   let drag = null, pointer = null;
 
   function paint(ball) {
-    const half = ball.size / 2;
-    ball.element.style.transform = 'translate3d(' + (ball.x - half) + 'px,' + (ball.y - half)
+    ball.element.style.transform = 'translate3d(' + (ball.x - ball.width / 2) + 'px,' + (ball.y - ball.height / 2)
       + 'px,0) rotate(' + ball.angle + 'rad)';
   }
 
@@ -50,13 +58,20 @@ export function createPaperTable(table) {
     balls.forEach((ball, index) => {
       ball.element.hidden = index >= next.length;
       if (ball.element.hidden) return;
-      const [x, y, diameter, tile] = next[index];
-      ball.element.style.backgroundPosition = (tile % 4) * 100 / 3 + '% ' + Math.floor(tile / 4) * 100 + '%';
+      const [x, y, diameter, photoIndex] = next[index];
+      const photo = photos[photoIndex];
+      ball.element.style.backgroundImage = 'url("assets/paper-photo-' + photo.file + '.png")';
+      ball.element.style.backgroundSize = photo.size;
+      ball.element.style.backgroundPosition = photo.position;
+      ball.element.style.filter = 'brightness(' + (photo.brightness || 1) + ')';
       ball.x = layout === next ? ball.x * w / width : (x + ball.offsetX) * w;
       ball.y = layout === next ? ball.y * h / height : (y + ball.offsetY) * h;
       ball.radius = diameter * scale * ball.scale / 2;
-      ball.size = ball.radius * 2.45; // The atlas includes room for contact shadows.
-      ball.element.style.width = ball.element.style.height = ball.size + 'px';
+      // Keep the proportions of the photograph, including room for its shadow.
+      ball.width = ball.radius * 2.45 * Math.sqrt(photo.aspect);
+      ball.height = ball.radius * 2.45 / Math.sqrt(photo.aspect);
+      ball.element.style.width = ball.width + 'px';
+      ball.element.style.height = ball.height + 'px';
     });
     layout = next;
     width = w;

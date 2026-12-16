@@ -61,10 +61,9 @@
   position: absolute;
   top: 0;
   left: 0;
-  mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent), linear-gradient(to bottom, transparent, black 2%, black 98%, transparent);
-  mask-composite: intersect;
-  background-image: url("assets/paper-balls.png");
-  background-size: 400% 200%;
+  clip-path: inset(1.5%);
+  mix-blend-mode: multiply;
+  background-repeat: no-repeat;
   pointer-events: none;
 }
 #paper-table.over-paper { cursor: grab; }
