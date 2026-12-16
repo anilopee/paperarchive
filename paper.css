@@ -18,7 +18,6 @@ body.in-editor[data-editor-theme="dark"] {
   color-scheme: dark;
 }
 body.in-editor .archive-header { color: var(--pen); height: var(--masthead); }
-body.in-editor .wordmark { text-shadow: -2px 0 var(--desk), 2px 0 var(--desk), 0 2px var(--desk), 0 -2px var(--desk); }
 body.in-editor #archive-menu { color: var(--pen); background: var(--desk); }
 body.in-editor #archive-menu::backdrop { background: rgb(80 80 80 / 28%); }
 body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
@@ -41,10 +40,12 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   display: grid;
   place-items: center;
   background: var(--desk);
-  border: 0;
-  border-radius: 48% 52% 46% 54%;
+  color: var(--pen);
+  border: 1.5px solid var(--pen);
+  border-radius: 50%;
+  padding: 0;
 }
-.theme-switch svg { width: 75%; height: 75%; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.theme-switch svg { width: 64%; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .theme-switch button[aria-pressed="true"] { color: var(--desk); background: var(--pen); }
 .paper-page {
   position: fixed;
@@ -60,9 +61,6 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   background-position: center center;
 }
 .paper-stage { grid-area: 2 / 1; position: relative; min-width: 0; min-height: 0; }
-.paper-stage.has-background {
-  background: var(--scene-color, #fff) var(--scene-image, none) center / cover no-repeat;
-}
 #paper-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .paper-page #paper-canvas:focus-visible { outline-offset: -4px; }
 .paper-stage.is-grabbing #paper-canvas { cursor: grabbing; }
@@ -75,7 +73,7 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 .drop-notice { display: none; }
 .is-dropping { outline: 2px dashed var(--pen); outline-offset: -5px; }
 .is-dropping .drop-notice { display: block; }
-.paper-inspector, #export-panel {
+.paper-inspector, #export-panel, .export-trigger {
   background: var(--desk); border: 1.5px solid var(--pen);
   box-shadow: 3px 4px 0 var(--pen);
 }
@@ -92,13 +90,12 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 .paper-page button:disabled { cursor: default; opacity: .46; }
 .tool-section { padding: clamp(11px, 1.6svh, 19px) clamp(14px, 1.45vw, 23px); }
 .tool-section + .tool-section, .tool-history { border-top: 1px solid var(--pen); }
-.poster-tools { display: grid; gap: 5px; }
+.poster-tools { display: grid; }
 .paper-page .upload-poster { display: flex; align-items: center; gap: .6em; font-weight: 750; font-size: clamp(18px, 1.55vw, 25px); text-align: left; }
 .upload-poster .icon { width: 1.12em; height: 1.12em; }
-#paper-name, #paper-size, .scene-caption {
+#paper-size, .scene-caption {
   font: 400 12px/1.45 var(--mono);
 }
-#paper-name { color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tool-section h2 { font: 740 clamp(22px, 2vw, 32px)/1.1 Manrope, Arial, sans-serif; letter-spacing: -.05em; margin: 0 0 .4em; }
 .materials label {
   display: flex; align-items: center; gap: .75em; min-height: clamp(30px, 3.65svh, 43px);
@@ -124,12 +121,10 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 .export-anchor { position: relative; pointer-events: auto; }
 .export-trigger {
   position: relative; display: grid; place-items: center; width: clamp(165px, min(22.6vw, 36svh), 345px);
-  aspect-ratio: 326 / 122; border: 0; background: transparent; padding: 0 0 .08em;
-  font: 700 clamp(30px, min(3.55vw, 6svh), 58px)/1 Manrope, Arial, sans-serif; color: var(--desk);
+  aspect-ratio: 326 / 122; border-radius: 0; padding: 0;
+  font: 700 clamp(30px, min(3.55vw, 6svh), 58px)/1 Manrope, Arial, sans-serif; color: var(--pen);
 }
-.export-trigger svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--pen); }
-.export-trigger span { position: relative; }
-.export-trigger:hover span { text-decoration: underline; text-decoration-thickness: .05em; text-underline-offset: .09em; }
+.export-trigger:hover { text-decoration: underline; text-decoration-thickness: .05em; text-underline-offset: .09em; }
 #export-panel {
   position: absolute; z-index: 1; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
   width: min(320px, 90vw); padding: 14px 18px; max-height: 62dvh; overflow-y: auto;
@@ -141,7 +136,7 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 #tools-toggle { display: none; }
 .scene-caption { grid-area: 3 / 1; align-self: center; justify-self: start; margin-left: var(--gutter); max-width: min(30vw, 30em); z-index: 1; }
 .scene-caption > :not([hidden]) { display: block; width: fit-content; padding: 3px 6px; background: var(--desk); color: var(--pen); }
-.scene-caption:has(#paper-message:not([hidden]), #paper-save:not([hidden])) .scene-hints { display: none; }
+.scene-caption:not(:has(> :not([hidden]))) { display: none; }
 #paper-message.is-error { font-weight: bold; }
 #paper-save { text-underline-offset: .15em; }
 
@@ -149,7 +144,7 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   body.in-editor { --masthead: clamp(72px, 12svh, 92px); --gutter: 14px; }
   .in-editor .wordmark { font-size: clamp(30px, 8.3vw, 58px); }
   .in-editor .theme-switch { gap: 1px; right: 6px; }
-  .theme-switch button { width: clamp(33px, 8.4vw, 44px); height: 44px; border-radius: 45%; }
+  .theme-switch button { width: clamp(33px, 8.4vw, 44px); height: auto; aspect-ratio: 1; }
   .paper-page {
     grid-template: var(--masthead) minmax(92px, 1fr) auto auto auto / minmax(0, 1fr) minmax(0, 1fr);
     gap: 0; overflow-y: auto;

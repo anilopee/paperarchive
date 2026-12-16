@@ -7,7 +7,6 @@ const canvas = document.querySelector('#paper-canvas');
 const loading = document.querySelector('#paper-loading');
 const upload = document.querySelector('#paper-upload');
 const input = document.querySelector('#paper-file');
-const name = document.querySelector('#paper-name');
 const download = document.querySelector('#paper-download');
 const undo = document.querySelector('#paper-undo');
 const flat = document.querySelector('#paper-flat');
@@ -88,7 +87,6 @@ let releaseGrab = null;
 let releaseSteps = 0;
 
 if (navigator.platform.startsWith('Mac')) document.querySelector('#paper-undo-keys').textContent = '⌘Z';
-if (matchMedia('(pointer: coarse)').matches) document.querySelector('#paper-hints').textContent = 'Тяните лист пальцем · Вращайте за фон';
 
 function report(text = '', error = false) {
   message.textContent = text;
@@ -125,8 +123,6 @@ function setImage(image, label, filename, preFolded) {
   renderer.setSource(image, sheet);
   mesh = sheet;
   source = { image, filename, width, height };
-  name.textContent = label;
-  name.title = label;
   canvas.setAttribute('aria-label', 'Интерактивный бумажный постер — ' + label);
   history.length = 0;
   motion = [sheet.positions.slice()];
@@ -491,10 +487,6 @@ let backgroundImage = null;
 let backgroundURL = null;
 let backgroundRequest = 0;
 
-backgroundColor.addEventListener('input', () => {
-  stage.classList.add('has-background');
-  stage.style.setProperty('--scene-color', backgroundColor.value);
-});
 document.querySelector('#background-upload').addEventListener('click', () => backgroundFile.click());
 backgroundFile.addEventListener('change', async () => {
   const file = backgroundFile.files[0];
@@ -510,8 +502,6 @@ backgroundFile.addEventListener('change', async () => {
     if (backgroundURL) URL.revokeObjectURL(backgroundURL);
     backgroundURL = url;
     backgroundImage = image;
-    stage.style.setProperty('--scene-image', `url("${url}")`);
-    stage.classList.add('has-background');
     backgroundClear.hidden = false;
     report();
   } catch {
@@ -524,7 +514,6 @@ backgroundClear.addEventListener('click', () => {
   if (backgroundURL) URL.revokeObjectURL(backgroundURL);
   backgroundURL = null;
   backgroundImage = null;
-  stage.style.removeProperty('--scene-image');
   backgroundClear.hidden = true;
 });
 
