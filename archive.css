@@ -61,7 +61,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 50%;
+  mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent), linear-gradient(to bottom, transparent, black 2%, black 98%, transparent);
+  mask-composite: intersect;
   background-image: url("assets/paper-balls.png");
   background-size: 400% 200%;
   pointer-events: none;

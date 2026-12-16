@@ -1,8 +1,8 @@
-import { createPoster } from './poster.js';
 import { PaperMesh } from './paper-mesh.js';
 import { cameraBasis, exportFrame, PaperView, pickPaper, project, screenPoint } from './paper-view.js';
 
 const stage = document.querySelector('#paper-stage');
+const workspace = document.querySelector('#paper-workspace');
 const canvas = document.querySelector('#paper-canvas');
 const loading = document.querySelector('#paper-loading');
 const upload = document.querySelector('#paper-upload');
@@ -133,9 +133,22 @@ function setImage(image, label, filename, preFolded) {
   requestFrame();
 }
 
-function getView(aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)) {
-  const span = Math.max(mesh.height, mesh.width / aspect);
-  return { ...cameraBasis(camera.yaw, camera.pitch), distance: (span * 2.04 + .32) / camera.zoom, aspect };
+function getView(aspect) {
+  const area = workspace.getBoundingClientRect();
+  const height = Math.max(1, area.height);
+  const span = Math.max(mesh.height, mesh.width / Math.max(.1, area.width / height));
+  const distance = (span * 2.04 + .32) / camera.zoom;
+  if (aspect !== undefined) return { ...cameraBasis(camera.yaw, camera.pitch), distance, aspect };
+  const rect = canvas.getBoundingClientRect();
+  return {
+    ...cameraBasis(camera.yaw, camera.pitch),
+    distance: distance * rect.height / height,
+    aspect: rect.width / Math.max(1, rect.height),
+    crop: [
+      1 - (area.left + area.width / 2 - rect.left) * 2 / rect.width,
+      (area.top + height / 2 - rect.top) * 2 / rect.height - 1, 1, 1,
+    ],
+  };
 }
 
 function requestFrame() {
@@ -412,7 +425,7 @@ stage.addEventListener('drop', event => {
 });
 
 function getExport() {
-  const view = getView();
+  const view = getView(1);
   const resolution = Math.min(renderer.maxOutputSize, Math.max(1600, source.width, source.height));
   return { ...exportFrame(mesh, view, resolution), view };
 }
@@ -533,7 +546,7 @@ videoDownload.addEventListener('click', async () => {
   clearSaveLink();
   report('Записываем видео…');
   const initialCamera = { ...camera };
-  const previewAspect = canvas.clientWidth / canvas.clientHeight;
+  const previewAspect = workspace.clientWidth / Math.max(1, workspace.clientHeight);
   const image = backgroundImage;
   const color = editor.style.getPropertyValue('--preview-color') || getComputedStyle(editor).backgroundColor;
   const output = document.createElement('canvas');
@@ -622,6 +635,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 new ResizeObserver(requestFrame).observe(stage);
+new ResizeObserver(requestFrame).observe(workspace);
 try {
   renderer = new PaperView(canvas);
 } catch (error) {
@@ -633,12 +647,14 @@ if (renderer) {
   try {
     const texture = new Image();
     texture.src = new URL('assets/matte-paper.png', import.meta.url);
-    const [poster] = await Promise.all([createPoster(), texture.decode()]);
+    const poster = new Image();
+    poster.src = new URL('assets/preview-poster.png', import.meta.url);
+    await Promise.all([poster.decode(), texture.decode()]);
     paperTexture = texture;
     renderer.setPaperTexture(texture);
     renderer.matte = settings.surface === 'matte';
     renderer.material = settings.surface;
-    if (!fileRequest) setImage(poster, 'Демо-постер', 'сбой-формы', false);
+    if (!fileRequest) setImage(poster, 'превью плакат', 'превью плакат', false);
     else requestFrame();
   } catch (error) {
     console.error(error);

@@ -10,6 +10,7 @@ const files = new Map([
   ['/assets/EmoticalTypeface.otf', ['assets/EmoticalTypeface.otf', 'font/otf']],
   ['/assets/Manrope.ttf', ['assets/Manrope.ttf', 'font/ttf']],
   ['/assets/paper-balls.png', ['assets/paper-balls.png', 'image/png']],
+  ['/assets/preview-poster.png', ['assets/preview-poster.png', 'image/png']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/poster.js', ['poster.js', 'text/javascript; charset=utf-8']],
   ['/paper.html', ['paper.html', 'text/html; charset=utf-8']],

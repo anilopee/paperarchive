@@ -36,17 +36,17 @@ for (const material of ['matte', 'gloss', 'vinyl', 'tulle', 'foil']) {
   });
 }
 
-test('the picked print point stays under the cursor at different camera angles', () => {
+test('the picked print point stays under the cursor with a full-screen offset viewport', () => {
   const mesh = new PaperMesh(.75);
   const p = mesh.positions;
   for (const yaw of [-.36, .58, -.6, .08]) {
-    const view = { ...cameraBasis(yaw, .16), distance: 5.73 };
+    const view = { ...cameraBasis(yaw, .16), distance: 5.73, crop: [.29, -.14, 1, 1] };
     const aspect = 1.15;
-    const hit = pickPaper(mesh, .017, -.025, view, aspect);
+    const hit = pickPaper(mesh, -.273, .115, view, aspect);
     assert.ok(hit);
     const grip = mesh.grip(hit);
     const { a, b, c, u, v } = hit.contact;
-    const x = Math.sign(yaw) * .22, y = .18;
+    const x = Math.sign(yaw) * .22 - .29, y = .18 + .14;
     grip.goal = screenPoint(x, y, hit.depth - .25, view, aspect);
     for (let step = 0; step < 7; step++) mesh.step(grip, dt);
     const point = [0, 1, 2].map(k => p[a+k] * (1-u-v) + p[b+k] * u + p[c+k] * v);

@@ -16,13 +16,14 @@ const LIGHT = cameraBasis(-.65, .7);
 export function project(point, view, aspect) {
   const depth = view.distance - dot(view.forward, point);
   const span = view.orthographic ? 1.6 : depth * FOV;
-  return [dot(view.right, point) / (span * aspect), dot(view.up, point) / span, depth];
+  return [dot(view.right, point) / (span * aspect) - (view.crop?.[0] || 0),
+    dot(view.up, point) / span - (view.crop?.[1] || 0), depth];
 }
 
 export function screenPoint(x, y, depth, view, aspect) {
   const span = depth * FOV;
-  const a = x * span * aspect;
-  const b = y * span;
+  const a = (x + (view.crop?.[0] || 0)) * span * aspect;
+  const b = (y + (view.crop?.[1] || 0)) * span;
   const z = view.distance - depth;
   return view.forward.map((value, i) => value * z + view.right[i] * a + view.up[i] * b);
 }
@@ -344,7 +345,7 @@ export class PaperView {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  draw(view, aspect, crop = IDENTITY_CROP, edges = true, interacting = false) {
+  draw(view, aspect, crop = view.crop || IDENTITY_CROP, edges = true, interacting = false) {
     const { gl, canvas } = this;
     const { program, uniform } = this.paperProgram;
     gl.bindVertexArray(this.meshVAO);
