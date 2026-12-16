@@ -25,7 +25,7 @@
   place-items: center;
   pointer-events: none;
 }
-body.in-editor .archive-header { position: relative; background: #fff; }
+
 .wordmark {
   font: normal clamp(46px, 6.67vw, 110px)/1 Emotical, cursive;
   white-space: nowrap;

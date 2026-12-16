@@ -16,6 +16,57 @@ const cursor = document.querySelector('#pull-point');
 const dimensions = document.querySelector('#paper-size');
 const message = document.querySelector('#paper-message');
 const saveLink = document.querySelector('#paper-save');
+const videoToggle = document.querySelector('#video-toggle');
+const videoOptions = document.querySelector('#video-options');
+const videoButtons = videoOptions.querySelectorAll('[data-video]');
+const editor = document.querySelector('#editor');
+const toolsToggle = document.querySelector('#tools-toggle');
+const exportToggle = document.querySelector('#export-toggle');
+const exportPanel = document.querySelector('#export-panel');
+
+for (const button of document.querySelectorAll('.theme-switch button')) {
+  button.addEventListener('click', () => {
+    document.body.dataset.editorTheme = button.dataset.theme;
+    for (const option of button.parentElement.querySelectorAll('button')) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+  });
+}
+
+function showExport(open) {
+  exportPanel.hidden = !open;
+  exportToggle.setAttribute('aria-expanded', String(open));
+}
+
+function showTools(open) {
+  editor.classList.toggle('tools-open', open);
+  toolsToggle.setAttribute('aria-expanded', String(open));
+}
+
+toolsToggle.addEventListener('click', () => {
+  showExport(false);
+  const open = !editor.classList.contains('tools-open');
+  showTools(open);
+  if (open) document.querySelector('#editor-tools button:enabled')?.focus({ preventScroll: true });
+});
+exportToggle.addEventListener('click', () => {
+  showTools(false);
+  showExport(exportPanel.hidden);
+});
+document.addEventListener('pointerdown', event => {
+  // On phones the panel occupies layout space. Keep the canvas still during a drag.
+  if (!exportPanel.hidden && !toolsToggle.clientWidth && !event.target.closest('.export-anchor')) showExport(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || editor.hidden || document.querySelector('dialog[open]')) return;
+  if (!exportPanel.hidden) {
+    showExport(false);
+    exportToggle.focus();
+  } else if (editor.classList.contains('tools-open') && toolsToggle.clientWidth) {
+    showTools(false);
+    toolsToggle.focus();
+  }
+});
 
 const settings = { stiffness: .55, surface: 'matte' };
 const camera = { yaw: -.36, pitch: .16, zoom: 1 };
@@ -49,7 +100,9 @@ function updateControls() {
   const ready = Boolean(renderer && mesh && !busy && !recording);
   const pulling = gesture?.type === 'pull';
   download.disabled = !ready || exporting || pulling;
-  upload.disabled = recording;
+  videoToggle.disabled = download.disabled;
+  for (const button of videoButtons) button.disabled = download.disabled;
+  upload.disabled = !renderer || recording;
   for (const fieldset of document.querySelectorAll('.paper-inspector fieldset')) fieldset.disabled = recording;
   flat.disabled = !ready || pulling;
   undo.disabled = !ready || !history.length || pulling;
@@ -242,7 +295,7 @@ window.addEventListener('blur', () => {
 });
 canvas.addEventListener('contextmenu', event => event.preventDefault());
 canvas.addEventListener('wheel', event => {
-  if (busy || !mesh || gesture) return;
+  if (busy || !mesh || gesture || recording) return;
   event.preventDefault();
   const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 160 : 1;
   camera.zoom = clamp(camera.zoom * Math.exp(-event.deltaY * unit * .00145), .58, 1.32);
@@ -398,7 +451,7 @@ download.addEventListener('click', async () => {
   const label = download.querySelector('span');
   label.textContent = 'Собираем PNG…';
   clearSaveLink();
-  report();
+  report('Собираем PNG…');
   const filename = source.filename;
   const snapshot = document.createElement('canvas');
   try {
@@ -475,14 +528,12 @@ backgroundClear.addEventListener('click', () => {
   backgroundClear.hidden = true;
 });
 
-const videoToggle = document.querySelector('#video-toggle');
-const videoOptions = document.querySelector('#video-options');
 videoToggle.addEventListener('click', () => {
   videoOptions.hidden = !videoOptions.hidden;
   videoToggle.setAttribute('aria-expanded', String(!videoOptions.hidden));
 });
 
-for (const button of document.querySelectorAll('[data-video]')) button.addEventListener('click', async () => {
+for (const button of videoButtons) button.addEventListener('click', async () => {
   if (!mesh || !renderer || busy || exporting || recording || gesture) return;
   if (button.dataset.video === 'crumple' && motion.length < 2) {
     report('Сначала сомните лист, чтобы записать движение.', true);
@@ -496,7 +547,7 @@ for (const button of document.querySelectorAll('[data-video]')) button.addEventL
   if (!format) { report('Этот браузер не поддерживает запись WebM.', true); return; }
   recording = true;
   updateControls();
-  videoToggle.disabled = true;
+  clearSaveLink();
   videoOptions.hidden = true;
   videoToggle.setAttribute('aria-expanded', 'false');
   report('Записываем видео…');
@@ -569,7 +620,6 @@ for (const button of document.querySelectorAll('[data-video]')) button.addEventL
     Object.assign(camera, initialCamera);
     recording = false;
     geometryDirty = true;
-    videoToggle.disabled = false;
     updateControls();
     requestFrame();
   }
