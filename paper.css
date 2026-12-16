@@ -84,9 +84,10 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   box-shadow: 3px 4px 0 var(--pen);
 }
 .paper-inspector {
-  grid-area: 2 / 2;
+  grid-area: 2 / 2 / 4 / 3;
   align-self: center;
-  max-height: 100%; min-height: 0; overflow-y: auto;
+  margin-bottom: min(8svh, 72px);
+  max-height: calc(100% - min(8svh, 72px)); min-height: 0; overflow-y: auto;
   overscroll-behavior: contain;
 }
 :where(.paper-page) button:where(:not(.export-trigger)) {
@@ -137,11 +138,7 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 }
 .paper-page #export-panel button { display: flex; align-items: center; gap: .5em; width: 100%; min-height: 36px; text-align: left; font-weight: 700; }
 #paper-size { color: var(--secondary); }
-.paper-page #video-toggle { justify-content: space-between; margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--rule); }
-#video-toggle .icon { width: 1.4em; height: 1.4em; }
-#video-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
-#video-toggle:hover:enabled { text-decoration: none; }
-.paper-page #video-options button { font-weight: 500; font-size: 14px; }
+.paper-page #video-download { margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--rule); }
 #tools-toggle { display: none; }
 .scene-caption { grid-area: 3 / 1; align-self: center; justify-self: start; margin-left: var(--gutter); max-width: min(30vw, 30em); z-index: 1; }
 .scene-caption > :not([hidden]) { display: block; width: fit-content; padding: 3px 6px; background: var(--desk); color: var(--pen); }

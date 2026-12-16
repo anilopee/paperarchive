@@ -15,9 +15,7 @@ const cursor = document.querySelector('#pull-point');
 const dimensions = document.querySelector('#paper-size');
 const message = document.querySelector('#paper-message');
 const saveLink = document.querySelector('#paper-save');
-const videoToggle = document.querySelector('#video-toggle');
-const videoOptions = document.querySelector('#video-options');
-const videoButtons = videoOptions.querySelectorAll('[data-video]');
+const videoDownload = document.querySelector('#video-download');
 const editor = document.querySelector('#editor');
 const toolsToggle = document.querySelector('#tools-toggle');
 const exportToggle = document.querySelector('#export-toggle');
@@ -81,7 +79,6 @@ let fileRequest = 0;
 let dropDepth = 0;
 let busy = true;
 let exporting = false;
-let motion = [];
 let recording = false;
 let releaseGrab = null;
 let releaseSteps = 0;
@@ -98,8 +95,7 @@ function updateControls() {
   const ready = Boolean(renderer && mesh && !busy && !recording);
   const pulling = gesture?.type === 'pull';
   download.disabled = !ready || exporting || pulling;
-  videoToggle.disabled = download.disabled;
-  for (const button of videoButtons) button.disabled = download.disabled;
+  videoDownload.disabled = download.disabled;
   upload.disabled = !renderer || recording;
   for (const fieldset of document.querySelectorAll('.paper-inspector fieldset')) fieldset.disabled = recording;
   flat.disabled = !ready || pulling;
@@ -125,7 +121,6 @@ function setImage(image, label, filename, preFolded) {
   source = { image, filename, width, height };
   canvas.setAttribute('aria-label', 'Интерактивный бумажный постер — ' + label);
   history.length = 0;
-  motion = [sheet.positions.slice()];
   gesture = null;
   stage.classList.remove('is-grabbing');
   settle = 0;
@@ -164,8 +159,6 @@ function frame(now) {
     }
     settle = Math.max(0, settle - elapsed);
     geometryDirty = true;
-    if (motion.length >= 240) motion.splice(1, 1);
-    motion.push(mesh.positions.slice());
   }
   lastFrame = active ? now : 0;
   renderScene();
@@ -207,7 +200,7 @@ function pointOnScene(event) {
 }
 
 function remember(snapshot) {
-  history.push({ mesh: snapshot, motion: motion.slice() });
+  history.push(snapshot);
   if (history.length > 24) history.shift();
 }
 
@@ -341,9 +334,7 @@ for (const item of document.querySelectorAll('input[name="paper-surface"]')) ite
 undo.addEventListener('click', () => {
   releaseGrab = null;
   releaseSteps = 0;
-  const previous = history.pop();
-  mesh.restore(previous.mesh);
-  motion = previous.motion;
+  mesh.restore(history.pop());
   settle = 0;
   geometryDirty = true;
   report();
@@ -363,7 +354,6 @@ flat.addEventListener('click', () => {
   releaseSteps = 0;
   remember(mesh.snapshot());
   mesh.reset();
-  motion = [mesh.positions.slice()];
   settle = 0;
   geometryDirty = true;
   report();
@@ -530,17 +520,8 @@ backgroundClear.addEventListener('click', () => {
   setBackground(null);
 });
 
-videoToggle.addEventListener('click', () => {
-  videoOptions.hidden = !videoOptions.hidden;
-  videoToggle.setAttribute('aria-expanded', String(!videoOptions.hidden));
-});
-
-for (const button of videoButtons) button.addEventListener('click', async () => {
+videoDownload.addEventListener('click', async () => {
   if (!mesh || !renderer || busy || exporting || recording || gesture) return;
-  if (button.dataset.video === 'crumple' && motion.length < 2) {
-    report('Сначала сомните лист, чтобы записать движение.', true);
-    return;
-  }
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
     report('Этот браузер не поддерживает запись видео.', true);
     return;
@@ -550,13 +531,9 @@ for (const button of videoButtons) button.addEventListener('click', async () => 
   recording = true;
   updateControls();
   clearSaveLink();
-  videoOptions.hidden = true;
-  videoToggle.setAttribute('aria-expanded', 'false');
   report('Записываем видео…');
-  const original = mesh.snapshot();
   const initialCamera = { ...camera };
   const previewAspect = canvas.clientWidth / canvas.clientHeight;
-  const frames = motion;
   const image = backgroundImage;
   const color = editor.style.getPropertyValue('--preview-color') || getComputedStyle(editor).backgroundColor;
   const output = document.createElement('canvas');
@@ -579,21 +556,14 @@ for (const button of videoButtons) button.addEventListener('click', async () => 
     const duration = 6000;
     canvas.width = output.width;
     canvas.height = output.height;
+    renderer.updateGeometry();
     const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
     const start = await nextFrame();
     let now = start;
     while (true) {
       if (recordingError) throw recordingError;
       const progress = clamp((now - start) / duration, 0, 1);
-      if (button.dataset.video === 'rotate') camera.yaw = initialCamera.yaw + progress * Math.PI * 2;
-      else {
-        const phase = progress < .5 ? progress * 2 : (1 - progress) * 2;
-        const index = phase * (frames.length - 1);
-        const a = frames[Math.floor(index)], b = frames[Math.ceil(index)];
-        const fraction = index - Math.floor(index);
-        for (let i = 0; i < mesh.positions.length; i++) mesh.positions[i] = a[i] + (b[i] - a[i]) * fraction;
-      }
-      renderer.updateGeometry();
+      camera.yaw = initialCamera.yaw + progress * Math.PI * 2;
       renderer.draw(getView(previewAspect), output.width / output.height);
       context.fillStyle = color;
       context.fillRect(0, 0, output.width, output.height);
@@ -612,7 +582,7 @@ for (const button of videoButtons) button.addEventListener('click', async () => 
     if (!chunks.length) throw new Error('Empty video');
     clearSaveLink();
     saveLink.href = URL.createObjectURL(new Blob(chunks, { type: format }));
-    saveLink.download = source.filename + (button.dataset.video === 'rotate' ? '-поворот.webm' : '-смятие.webm');
+    saveLink.download = source.filename + '-поворот.webm';
     saveLink.textContent = 'Скачать готовое видео';
     saveLink.hidden = false;
     saveLink.click();
@@ -622,7 +592,6 @@ for (const button of videoButtons) button.addEventListener('click', async () => 
     report('Не удалось сохранить видео. Попробуйте ещё раз.', true);
   } finally {
     stream?.getTracks().forEach(track => track.stop());
-    mesh.restore(original);
     Object.assign(camera, initialCamera);
     recording = false;
     geometryDirty = true;

@@ -1,26 +1,20 @@
-// Loose clusters leave space around the title and the entrance to the editor.
+// Center, relative diameter, and atlas tile. Small scraps have the fewest folds.
 const desktop = [
-  [.06, .16, .30], [.22, .31, .12], [.18, .58, .24],
-  [.72, .36, .17], [.97, .80, .35], [.76, .86, .10], [.06, 1, .19],
+  [.06, .16, .30, 5], [.22, .31, .12, 0], [.18, .58, .24, 6],
+  [.72, .36, .17, 2], [.97, .80, .35, 4], [.76, .86, .10, 1], [.06, 1, .19, 7],
 ];
 const phone = [
-  [.03, .27, .54], [.29, .36, .21], [.88, .53, .42], [.04, .76, .33],
+  [.03, .27, .54, 4], [.29, .36, .21, 1], [.88, .53, .42, 6], [.04, .76, .33, 3],
 ];
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
 export function createPaperTable(table) {
-  // Width-to-height ratios for the individual folded sheets in the atlas.
-  const proportions = [1.32, .91, 1.13, .78, 1.06, 1.42, .85, 1.19];
-  const sprites = proportions.map((_, index) => index);
   const balls = desktop.map(() => {
-    const [index] = sprites.splice(Math.floor(Math.random() * sprites.length), 1);
     const element = document.createElement('div');
     element.className = 'paper-ball';
-    element.style.backgroundPosition = (index % 4) * 100 / 3 + '% ' + Math.floor(index / 4) * 100 + '%';
     table.append(element);
     return {
       element, x: 0, y: 0, vx: 0, vy: 0, spin: 0, angle: Math.random() * Math.PI * 2,
-      aspect: proportions[index], slant: (Math.random() - .5) * 17,
       offsetX: (Math.random() - .5) * .10, offsetY: (Math.random() - .5) * .12,
       scale: .88 + Math.random() * .24,
     };
@@ -32,8 +26,7 @@ export function createPaperTable(table) {
   function paint(ball) {
     const half = ball.size / 2;
     ball.element.style.transform = 'translate3d(' + (ball.x - half) + 'px,' + (ball.y - half)
-      + 'px,0) rotate(' + ball.angle + 'rad) skewX(' + ball.slant + 'deg) scale('
-      + Math.sqrt(ball.aspect) + ',' + 1 / Math.sqrt(ball.aspect) + ')';
+      + 'px,0) rotate(' + ball.angle + 'rad)';
   }
 
   function contain(ball) {
@@ -57,7 +50,8 @@ export function createPaperTable(table) {
     balls.forEach((ball, index) => {
       ball.element.hidden = index >= next.length;
       if (ball.element.hidden) return;
-      const [x, y, diameter] = next[index];
+      const [x, y, diameter, tile] = next[index];
+      ball.element.style.backgroundPosition = (tile % 4) * 100 / 3 + '% ' + Math.floor(tile / 4) * 100 + '%';
       ball.x = layout === next ? ball.x * w / width : (x + ball.offsetX) * w;
       ball.y = layout === next ? ball.y * h / height : (y + ball.offsetY) * h;
       ball.radius = diameter * scale * ball.scale / 2;
