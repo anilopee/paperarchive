@@ -78,6 +78,7 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   background: var(--desk); border: 1px solid; text-align: center; pointer-events: none;
 }
 .drop-notice { display: none; }
+.mobile-tools { display: none; }
 .is-dropping { outline: 2px dashed var(--pen); outline-offset: -5px; }
 .is-dropping .drop-notice { display: block; }
 .start, .paper-inspector, #export-panel, .export-trigger {
@@ -149,23 +150,32 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 
 @media (max-width: 760px) {
   body.in-editor { --masthead: clamp(72px, 12svh, 92px); --gutter: 14px; }
-  body.in-editor.editor-scrolled .archive-header { visibility: hidden; }
   .in-editor .wordmark { font-size: clamp(30px, 8.3vw, 58px); }
   .in-editor .theme-switch { gap: 1px; right: 6px; }
   .theme-switch button { width: clamp(33px, 8.4vw, 44px); height: auto; aspect-ratio: 1; }
   .paper-page {
-    grid-template: var(--masthead) minmax(300px, 61svh) max-content max-content max-content / minmax(0, 1fr);
-    align-content: start; gap: 0; overflow-y: auto;
+    grid-template: var(--masthead) minmax(0, 1fr) clamp(120px, 19svh, 160px) / minmax(0, 1fr) 74px;
+    gap: 0; overflow: hidden;
   }
   #paper-workspace { grid-area: 2 / 1; }
-  .scene-caption { grid-area: 3 / 1; justify-self: center; margin: 4px 12px; max-width: calc(100% - 24px); text-align: center; font-size: 11px; }
-  .scene-caption > :not([hidden]) { margin-inline: auto; }
-  .paper-inspector { display: block; grid-area: 4 / 1; margin: 0 var(--gutter) 18px; align-self: stretch; max-height: none; overflow: visible; }
+  .scene-caption { position: fixed; bottom: calc(clamp(120px, 19svh, 160px) + 4px); left: 10px; max-width: calc(100vw - 100px); margin: 0; font-size: 11px; }
+  .mobile-tools { position: relative; z-index: 3; grid-area: 2 / 2; align-self: center; display: grid; justify-items: center; gap: 12px; }
+  .paper-page .mobile-tools button { display: grid; place-items: center; gap: 2px; width: 68px; min-height: 60px; padding: 5px 2px; background: var(--desk); border: 1.5px solid var(--pen); box-shadow: 2px 3px 0 var(--pen); font-size: 10px; font-weight: 700; line-height: 1.1; }
+  .mobile-tools button[aria-expanded="true"] { outline: 2px solid var(--pen); outline-offset: -5px; }
+  .mobile-tools .icon { width: 24px; height: 24px; }
+  .paper-inspector { display: contents; }
+  .poster-tools { display: none; }
+  .materials, .bg-tools { display: none; position: fixed; z-index: 4; right: 80px; top: 50%; transform: translateY(-50%); width: min(270px, calc(100vw - 94px)); max-height: calc(100dvh - var(--masthead) - 100px); overflow-y: auto; color: var(--pen); background: var(--desk); border: 1.5px solid var(--pen); box-shadow: 3px 4px 0 var(--pen); overscroll-behavior: contain; }
+  .paper-inspector .mobile-open { display: block; }
   .tool-section { padding: 14px 18px; }
+  .tool-section + .tool-section { border-top: 1.5px solid var(--pen); }
   .materials label { min-height: 42px; }
   .bg-row label, .bg-row button, .tool-history button { min-height: 44px; }
-  .editor-footer { grid-area: 5 / 1; display: flex; justify-content: center; padding: 0 var(--gutter) max(20px, env(safe-area-inset-bottom)); }
-  .export-trigger { width: clamp(180px, 50vw, 240px); font-size: clamp(30px, 8vw, 38px); }
+  .tool-history { position: fixed; z-index: 2; left: 10px; right: 10px; bottom: max(66px, calc(env(safe-area-inset-bottom) + 66px)); display: flex; justify-content: space-between; padding: 0; border: 0; pointer-events: none; }
+  .paper-page .tool-history button { display: grid; justify-items: center; gap: 0; min-width: 58px; min-height: 56px; padding: 5px; border: 1.5px solid var(--pen); box-shadow: 2px 3px 0 var(--pen); font-size: 11px; line-height: 1; pointer-events: auto; }
+  .tool-history .icon { width: 23px; height: 23px; }
+  .editor-footer { grid-area: 3 / 1 / 4 / -1; display: flex; justify-content: center; align-items: end; padding: 0 var(--gutter) max(12px, env(safe-area-inset-bottom)); }
+  .export-trigger { width: clamp(150px, 44vw, 210px); font-size: clamp(26px, 7vw, 34px); }
   #export-panel { width: min(320px, calc(100vw - 2 * var(--gutter))); max-height: min(55dvh, 360px); }
   .paper-page #export-panel button { min-height: 42px; }
 }

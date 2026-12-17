@@ -72,12 +72,18 @@
       <div class="scene-notice drop-notice" aria-hidden="true">Отпустите постер</div>
     </section>
 
+    <nav class="mobile-tools" aria-label="Основные инструменты">
+      <button type="button" id="mobile-upload" aria-label="Загрузить изображение"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span>загрузить</span></button>
+      <button type="button" id="mobile-materials" aria-controls="material-options" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-paper"/></svg><span>материалы</span></button>
+      <button type="button" id="mobile-background" aria-controls="background-options" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg><span>фон</span></button>
+    </nav>
+
     <aside class="paper-inspector" id="editor-tools" aria-label="Инструменты">
       <div class="tool-section poster-tools">
         <button type="button" class="upload-poster" id="paper-upload"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>загрузить изображение</button>
         <input id="paper-file" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
       </div>
-      <fieldset class="tool-section materials">
+      <fieldset class="tool-section materials" id="material-options">
         <legend class="sr-only">Материалы</legend>
         <h2 aria-hidden="true">материалы</h2>
         <label><input type="radio" name="paper-surface" value="matte" checked><span>Матовая бумага</span></label>
@@ -86,7 +92,7 @@
         <label><input type="radio" name="paper-surface" value="tulle"><span>Тюль</span></label>
         <label><input type="radio" name="paper-surface" value="foil"><span>Металлизированная бумага</span></label>
       </fieldset>
-      <fieldset class="tool-section bg-tools">
+      <fieldset class="tool-section bg-tools" id="background-options">
         <legend class="sr-only">Фон превью</legend>
         <h2 aria-hidden="true">фон превью</h2>
         <div class="bg-row">

@@ -19,6 +19,28 @@ const videoDownload = document.querySelector('#video-download');
 const editor = document.querySelector('#editor');
 const exportToggle = document.querySelector('#export-toggle');
 const exportPanel = document.querySelector('#export-panel');
+const mobileUpload = document.querySelector('#mobile-upload');
+const mobileMaterials = document.querySelector('#mobile-materials');
+const mobileBackground = document.querySelector('#mobile-background');
+const mobileButtons = [mobileMaterials, mobileBackground];
+
+function showMobilePanel(button) {
+  for (const option of mobileButtons) {
+    const expanded = option === button;
+    option.setAttribute('aria-expanded', String(expanded));
+    document.getElementById(option.getAttribute('aria-controls')).classList.toggle('mobile-open', expanded);
+  }
+}
+
+mobileUpload.addEventListener('click', () => {
+  showMobilePanel(null);
+  upload.click();
+});
+for (const button of mobileButtons) button.addEventListener('click', () => {
+  showExport(false);
+  showMobilePanel(button.getAttribute('aria-expanded') === 'true' ? null : button);
+});
+document.querySelector('.materials').addEventListener('change', () => showMobilePanel(null));
 
 for (const button of document.querySelectorAll('.theme-switch button')) {
   button.addEventListener('click', () => {
@@ -35,16 +57,22 @@ function showExport(open) {
 }
 
 exportToggle.addEventListener('click', () => {
+  showMobilePanel(null);
   showExport(exportPanel.hidden);
 });
 document.addEventListener('pointerdown', event => {
   if (!exportPanel.hidden && !event.target.closest('.export-anchor')) showExport(false);
+  if (!event.target.closest('.mobile-tools, .paper-inspector')) showMobilePanel(null);
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || editor.hidden || document.querySelector('dialog[open]')) return;
   if (!exportPanel.hidden) {
     showExport(false);
     exportToggle.focus();
+  } else if (mobileButtons.some(button => button.getAttribute('aria-expanded') === 'true')) {
+    const active = mobileButtons.find(button => button.getAttribute('aria-expanded') === 'true');
+    showMobilePanel(null);
+    active.focus();
   }
 });
 
@@ -80,6 +108,7 @@ function updateControls() {
   download.disabled = !ready || exporting || pulling;
   videoDownload.disabled = download.disabled;
   upload.disabled = !renderer || recording;
+  mobileUpload.disabled = upload.disabled;
   for (const fieldset of document.querySelectorAll('.paper-inspector fieldset')) fieldset.disabled = recording;
   flat.disabled = !ready || pulling;
   undo.disabled = !ready || !history.length || pulling;
