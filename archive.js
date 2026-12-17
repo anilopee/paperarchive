@@ -8,6 +8,11 @@ const opener = document.querySelector('#open-menu');
 const note = document.querySelector('#menu-note');
 const setTableActive = createPaperTable(document.querySelector('#paper-table'));
 
+window.addEventListener('keydown', event => {
+  if (event.key === 'Tab') document.body.classList.add('keyboard-navigation');
+});
+window.addEventListener('pointerdown', () => document.body.classList.remove('keyboard-navigation'));
+
 function syncTable() {
   setTableActive(!home.hidden && !menu.open && !document.hidden);
 }

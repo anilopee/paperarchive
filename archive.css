@@ -96,6 +96,10 @@ body.in-home .wordmark {
 }
 .archive-home a:focus-visible, .archive-header button:focus-visible,
 #archive-menu :focus-visible, .about-page a:focus-visible { outline: 3px dashed #141414; outline-offset: 3px; }
+body :is(.archive-header, #archive-menu) .menu-trigger:focus-visible { outline: none; }
+body.keyboard-navigation :is(.archive-header, #archive-menu) .menu-trigger:focus-visible {
+  outline: 2px solid currentColor; outline-offset: 2px;
+}
 
 .about-page {
   position: fixed;
