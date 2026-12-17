@@ -176,11 +176,12 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   .materials label { min-height: 42px; }
   .bg-row label, .bg-row button, .tool-history button { min-height: 44px; }
   .tool-history { position: fixed; z-index: 2; left: 10px; right: 10px; bottom: max(66px, calc(env(safe-area-inset-bottom) + 66px)); display: flex; justify-content: space-between; padding: 0; border: 0; pointer-events: none; }
+  .paper-page:has(#export-panel:not([hidden])) .tool-history { visibility: hidden; }
   .paper-page .tool-history button { display: grid; justify-items: center; gap: 0; min-width: 58px; min-height: 56px; padding: 5px; border: 1.5px solid var(--pen); box-shadow: 2px 3px 0 var(--pen); font-size: 11px; line-height: 1; pointer-events: auto; }
   .paper-page :is(.mobile-tools, .tool-history) button { transition: translate 120ms ease, box-shadow 120ms ease; }
   .paper-page :is(.mobile-tools, .tool-history) button:active:enabled { translate: 2px 3px; box-shadow: none; text-decoration: none; }
   .tool-history .icon { width: 23px; height: 23px; }
-  .editor-footer { grid-area: 3 / 1 / 4 / -1; display: flex; justify-content: center; align-items: end; padding: 0 var(--gutter) max(12px, env(safe-area-inset-bottom)); }
+  .editor-footer { z-index: 5; grid-area: 3 / 1 / 4 / -1; display: flex; justify-content: center; align-items: end; padding: 0 var(--gutter) max(12px, env(safe-area-inset-bottom)); }
   .export-trigger { width: clamp(150px, 44vw, 210px); font-size: clamp(26px, 7vw, 34px); }
   #export-panel { width: min(320px, calc(100vw - 2 * var(--gutter))); max-height: min(55dvh, 360px); }
   .paper-page #export-panel button { min-height: 42px; }
