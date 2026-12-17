@@ -32,6 +32,13 @@ body.about-scrolled .archive-header { visibility: hidden; }
   white-space: nowrap;
   user-select: none;
 }
+body.in-home .wordmark {
+  position: fixed;
+  left: 50%;
+  top: 48.5%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(54px, 13vw, 200px);
+}
 .menu-trigger {
   position: absolute;
   left: calc(var(--menu-x) - 6px);
@@ -110,7 +117,7 @@ body.about-scrolled .archive-header { visibility: hidden; }
 .about-social { display: flex; flex-wrap: wrap; gap: .6em 1.5em; margin-top: 2em; }
 .about-social a { color: inherit; font-size: clamp(20px, 1.8vw, 26px); font-weight: 700; text-underline-offset: .18em; }
 .about-photo { aspect-ratio: 4 / 5; border: 1.5px solid currentColor; box-shadow: 4px 5px 0 currentColor; display: grid; place-items: center; color: #777; }
-.about-photo span { font-size: 15px; }
+.about-photo video { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 #archive-menu {
   position: fixed;

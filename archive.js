@@ -20,6 +20,7 @@ function showRoute() {
   editor.hidden = !isEditor;
   about.hidden = !isAbout;
   document.body.classList.toggle('in-editor', isEditor);
+  document.body.classList.toggle('in-home', !isEditor && !isAbout);
   document.body.classList.toggle('about-scrolled', isAbout && about.scrollTop > 12);
   document.title = isEditor ? 'Редактор — paper archive' : isAbout ? 'Об авторе — paper archive' : 'paper archive';
   for (const link of menu.querySelectorAll('a')) {
