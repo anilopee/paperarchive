@@ -1,10 +1,10 @@
 // Center, relative diameter, and image in the transparent atlas.
 const desktop = [
-  [.06, .16, .30, 5], [.22, .31, .12, 0], [.18, .58, .24, 6],
-  [.72, .36, .17, 2], [.97, .80, .35, 4], [.76, .86, .10, 1], [.06, 1, .19, 7],
+  [.06, .16, .25, 5], [.22, .31, .19, 0], [.18, .58, .23, 6],
+  [.72, .36, .20, 2], [.97, .80, .26, 4], [.76, .86, .18, 1], [.06, 1, .21, 7],
 ];
 const phone = [
-  [.03, .27, .54, 4], [.29, .36, .21, 1], [.88, .53, .42, 6], [.04, .76, .33, 3],
+  [.03, .27, .40, 4], [.29, .36, .32, 1], [.88, .53, .38, 6], [.04, .76, .34, 3],
 ];
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
@@ -19,7 +19,7 @@ export function createPaperTable(table) {
     return {
       element, cutout, x: 0, y: 0, vx: 0, vy: 0, spin: 0, angle: Math.random() * Math.PI * 2,
       offsetX: (Math.random() - .5) * .10, offsetY: (Math.random() - .5) * .12,
-      scale: .88 + Math.random() * .24,
+      scale: .96 + Math.random() * .08,
     };
   });
   let visible = [], layout, width = 0, height = 0;
