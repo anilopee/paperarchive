@@ -665,7 +665,7 @@ if (renderer) {
     const texture = new Image();
     texture.src = new URL('assets/matte-paper.png', import.meta.url);
     const poster = new Image();
-    poster.src = new URL('assets/preview-poster.png', import.meta.url);
+    poster.src = new URL('assets/preview-poster.png?v=2', import.meta.url);
     await Promise.all([poster.decode(), texture.decode()]);
     paperTexture = texture;
     renderer.setPaperTexture(texture);
