@@ -164,36 +164,43 @@ void main() {
   float grain = paperNoise(floor(vUV * vec2(1900.0, 1900.0)));
   float shadow = shade(n);
   float direct = max(0.0, dot(n, uSun));
-  float bounce = 0.43 + 0.12 * max(0.0, n.z);
-  float light = bounce + direct * (0.15 + 0.42 * shadow);
+  float bounce = 0.52 + 0.10 * max(0.0, n.z);
+  float light = bounce + direct * (0.12 + 0.34 * shadow);
   vec3 warm = mix(vec3(0.94, 0.95, 0.96), vec3(1.02, 1.01, 0.99), clamp(direct * shadow + 0.32, 0.0, 1.0));
   vec3 halfway = normalize(uSun + normalize(uEye - vPosition));
   float reflection = pow(max(dot(n, halfway), 0.0), 12.0) * 0.012 * shadow;
   vec3 paper = pow(pow(ink, vec3(2.2)) * light * warm + reflection, vec3(1.0 / 2.2));
-  paper *= 0.994 + grain * 0.012;
+  paper *= 0.998 + grain * 0.004;
   if (uMatte > 0.5) {
     vec3 textureColor = texture(uPaper, vUV).rgb;
     float fiber = dot(textureColor, vec3(0.2126, 0.7152, 0.0722));
-    float surface = clamp(1.0 + (fiber - 0.89) * 1.15, 0.78, 1.08);
+    float surface = clamp(1.0 + (fiber - 0.94) * 0.42, 0.94, 1.025);
     paper = clamp(paper * surface, 0.0, 1.0);
   }
+  if (uMaterial > 1.5 && uMaterial < 2.5) paper *= .975;
+  if (uMaterial > 2.5 && uMaterial < 3.5) paper *= .92;
   vec3 eye = normalize(uEye - vPosition);
   vec3 reflected = reflect(-eye, n);
-  float panel = smoothstep(.9, .985, dot(reflected, normalize(vec3(-.38, .67, .64))));
-  float strip = pow(max(0.0, 1.0 - abs(reflected.x * .65 + reflected.y * .25 - .18) * 4.5), 12.0);
+  // Broad studio cards give natural reflections without periodic metallic bands.
+  float panel = smoothstep(.70, .97, dot(reflected, normalize(vec3(-.38, .67, .64))));
+  float fill = smoothstep(.74, .99, dot(reflected, normalize(vec3(.58, .26, .77))));
+  float strip = smoothstep(.15, .95, 1.0 - abs(reflected.x * .65 + reflected.y * .25 - .18) * 3.2)
+    * smoothstep(-.45, .35, reflected.z);
   float specular = 0.0;
-  if (uMaterial > 1.5 && uMaterial < 2.5) specular = .26 * panel + .12 * strip;
-  if (uMaterial > 2.5 && uMaterial < 3.5) specular = .52 * panel + .30 * strip;
+  if (uMaterial > 1.5 && uMaterial < 2.5) specular = .12 * panel + .035 * fill + .025 * strip;
+  if (uMaterial > 2.5 && uMaterial < 3.5) specular = .24 * panel + .07 * fill + .07 * strip;
   if (uMaterial > 4.5 && uMaterial < 5.5) specular = .42 * panel + .38 * strip;
   if (!gl_FrontFacing && uMaterial > 4.5 && uMaterial < 5.5) specular *= .12;
   paper = clamp(paper + vec3(specular * shadow), 0.0, 1.0);
   if (uMaterial > 5.5) {
-    float bands = .5 + .5 * sin(reflected.x * 11.0 + reflected.y * 3.5);
-    float silver = .32 + .42 * bands + .25 * panel + .18 * strip;
-    float scratches = paperNoise(vec2(floor(vUV.x * 1600.0), floor(vUV.y * 180.0)));
-    vec3 metal = vec3(silver * (.94 + .12 * scratches));
-    vec3 printedMetal = clamp(paper * (.72 + .34 * bands) + vec3(.18 * panel + .16 * strip), 0.0, 1.0);
-    paper = mix(metal, printedMetal, gl_FrontFacing ? printColor.a : 0.0);
+    float environment = .34 + .24 * smoothstep(-.7, .8, reflected.y)
+      + .26 * panel + .13 * fill + .09 * strip;
+    float scratches = paperNoise(vec2(floor(vUV.x * 950.0), floor(vUV.y * 65.0)));
+    vec3 metal = vec3(environment * (.985 + .03 * scratches));
+    float luminance = dot(printColor.rgb, vec3(.2126, .7152, .0722));
+    float inkCoverage = gl_FrontFacing ? printColor.a * (1.0 - smoothstep(.65, .96, luminance)) : 0.0;
+    vec3 printedMetal = mix(metal, paper * (.8 + .2 * environment), inkCoverage);
+    paper = clamp(printedMetal, 0.0, 1.0);
   }
   float alpha = 1.0;
   if (uMaterial > 3.5 && uMaterial < 4.5) {
@@ -201,8 +208,8 @@ void main() {
     vec2 footprint = fwidth(weaveCoord);
     vec2 thread = 1.0 - smoothstep(vec2(.08), vec2(.24), abs(fract(weaveCoord) - .5));
     float net = mix(max(thread.x, thread.y), .52, smoothstep(.35, 1.1, max(footprint.x, footprint.y)));
-    alpha = mix(.12, .48, net);
-    if (gl_FrontFacing) alpha = mix(alpha, .76 * mix(.35, 1.0, net), printColor.a);
+    alpha = mix(.18, .48, net);
+    if (gl_FrontFacing) alpha = mix(alpha, .70 * mix(.42, 1.0, net), printColor.a);
     paper = mix(vec3(.9, .89, .85) * light, paper, gl_FrontFacing ? printColor.a : 0.0);
   }
   if (uEdge > 0.5) paper = mix(paper, cream * 0.83, 0.43);

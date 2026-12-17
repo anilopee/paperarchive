@@ -139,6 +139,8 @@ body.keyboard-navigation :is(.archive-header, #archive-menu) .menu-trigger:focus
   overscroll-behavior: contain;
 }
 #archive-menu::backdrop { background: rgb(0 0 0 / 8%); }
+#archive-menu:focus, #archive-menu:focus-visible { outline: none; }
+body:has(#archive-menu[open]) #paper-canvas:focus-visible { outline: none; }
 .menu-head { position: relative; height: var(--bar-height); display: grid; place-items: center; }
 .menu-head::after {
   content: "";
