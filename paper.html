@@ -49,6 +49,21 @@
     <a class="start" href="#editor">начать</a>
   </main>
 
+  <main class="about-page" id="about" aria-labelledby="about-title" hidden>
+    <div class="about-layout">
+      <div class="about-copy">
+        <h1 id="about-title">привет! я полина</h1>
+        <p>студентка щд цу,<br>дизайнер и стилист</p>
+        <p>это мой учебный проект по курсу «инструменты дизайнера»</p>
+        <div class="about-social">
+          <a href="https://t.me/anlppostme" target="_blank" rel="noopener noreferrer">телеграм <span aria-hidden="true">↗</span></a>
+          <a href="https://www.instagram.com/anlp.png?avpt=MXV0eXhsMGhoY2s3Zg%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener noreferrer">инстаграм <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="about-photo" role="img" aria-label="место для фотографии"><span>фотография</span></div>
+    </div>
+  </main>
+
   <dialog id="archive-menu" aria-labelledby="menu-title">
     <div class="menu-head">
       <button class="menu-trigger" id="close-menu" type="button" aria-label="Закрыть меню" autofocus><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -57,7 +72,7 @@
     <nav aria-label="Основная навигация">
       <a href="#home">главная</a>
       <a href="#editor">редактор</a>
-      <button type="button" data-pending="Страница об авторе">об авторе</button>
+      <a href="#about">об авторе</a>
     </nav>
     <p id="menu-note" role="status"></p>
   </dialog>
@@ -103,7 +118,7 @@
         <button id="background-clear" type="button" hidden>вернуть исходное</button>
       </fieldset>
       <div class="tool-history">
-        <button type="button" id="paper-undo" aria-label="Отменить последнее изменение" title="Отменить последнее изменение" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>отмена</button>
+        <button type="button" id="paper-undo" aria-label="Отменить последнее изменение" title="Отменить последнее изменение" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>назад</button>
         <button type="button" id="paper-flat" aria-label="Заново" title="Расправить плакат" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>заново</button>
       </div>
     </aside>

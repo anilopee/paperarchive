@@ -2,6 +2,7 @@ import { createPaperTable } from './paper-table.js';
 
 const home = document.querySelector('#home');
 const editor = document.querySelector('#editor');
+const about = document.querySelector('#about');
 const menu = document.querySelector('#archive-menu');
 const opener = document.querySelector('#open-menu');
 const note = document.querySelector('#menu-note');
@@ -13,13 +14,16 @@ function syncTable() {
 
 function showRoute() {
   const isEditor = location.hash === '#editor' || (!location.hash && location.pathname === '/paper.html');
+  const isAbout = location.hash === '#about';
   if (menu.open) menu.close();
-  home.hidden = isEditor;
+  home.hidden = isEditor || isAbout;
   editor.hidden = !isEditor;
+  about.hidden = !isAbout;
   document.body.classList.toggle('in-editor', isEditor);
-  document.title = isEditor ? 'Редактор — paper archive' : 'paper archive';
+  document.body.classList.toggle('about-scrolled', isAbout && about.scrollTop > 12);
+  document.title = isEditor ? 'Редактор — paper archive' : isAbout ? 'Об авторе — paper archive' : 'paper archive';
   for (const link of menu.querySelectorAll('a')) {
-    if (link.hash === (isEditor ? '#editor' : '#home')) link.setAttribute('aria-current', 'page');
+    if (link.hash === (isEditor ? '#editor' : isAbout ? '#about' : '#home')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   window.scrollTo(0, 0);
@@ -42,8 +46,6 @@ menu.addEventListener('close', () => {
 });
 menu.addEventListener('click', e => {
   if (e.target === menu && e.clientX >= menu.getBoundingClientRect().right) menu.close();
-  const section = e.target.closest('[data-pending]');
-  if (section) note.textContent = section.dataset.pending + ' появится позже.';
 });
 
 for (const link of document.querySelectorAll('.start, #archive-menu a')) {
@@ -56,5 +58,8 @@ for (const link of document.querySelectorAll('.start, #archive-menu a')) {
   });
 }
 window.addEventListener('hashchange', showRoute);
+about.addEventListener('scroll', () => {
+  document.body.classList.toggle('about-scrolled', !about.hidden && about.scrollTop > 12);
+}, { passive: true });
 document.addEventListener('visibilitychange', syncTable);
 showRoute();
