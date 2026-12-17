@@ -17,7 +17,6 @@ const message = document.querySelector('#paper-message');
 const saveLink = document.querySelector('#paper-save');
 const videoDownload = document.querySelector('#video-download');
 const editor = document.querySelector('#editor');
-const toolsToggle = document.querySelector('#tools-toggle');
 const exportToggle = document.querySelector('#export-toggle');
 const exportPanel = document.querySelector('#export-panel');
 
@@ -35,33 +34,17 @@ function showExport(open) {
   exportToggle.setAttribute('aria-expanded', String(open));
 }
 
-function showTools(open) {
-  editor.classList.toggle('tools-open', open);
-  toolsToggle.setAttribute('aria-expanded', String(open));
-}
-
-toolsToggle.addEventListener('click', () => {
-  showExport(false);
-  const open = !editor.classList.contains('tools-open');
-  showTools(open);
-  if (open) document.querySelector('#editor-tools button:enabled')?.focus({ preventScroll: true });
-});
 exportToggle.addEventListener('click', () => {
-  showTools(false);
   showExport(exportPanel.hidden);
 });
 document.addEventListener('pointerdown', event => {
-  // On phones the panel occupies layout space. Keep the canvas still during a drag.
-  if (!exportPanel.hidden && !toolsToggle.clientWidth && !event.target.closest('.export-anchor')) showExport(false);
+  if (!exportPanel.hidden && !event.target.closest('.export-anchor')) showExport(false);
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || editor.hidden || document.querySelector('dialog[open]')) return;
   if (!exportPanel.hidden) {
     showExport(false);
     exportToggle.focus();
-  } else if (editor.classList.contains('tools-open') && toolsToggle.clientWidth) {
-    showTools(false);
-    toolsToggle.focus();
   }
 });
 
@@ -636,6 +619,10 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 new ResizeObserver(requestFrame).observe(stage);
 new ResizeObserver(requestFrame).observe(workspace);
+editor.addEventListener('scroll', () => {
+  document.body.classList.toggle('editor-scrolled', editor.scrollTop > 12);
+  requestFrame();
+}, { passive: true });
 try {
   renderer = new PaperView(canvas);
 } catch (error) {

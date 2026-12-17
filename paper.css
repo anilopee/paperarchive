@@ -141,7 +141,6 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 .paper-page #export-panel button { display: flex; align-items: center; gap: .5em; width: 100%; min-height: 36px; text-align: left; font-weight: 700; }
 #paper-size { color: var(--secondary); }
 .paper-page #video-download { margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--rule); }
-#tools-toggle { display: none; }
 .scene-caption { grid-area: 3 / 1; align-self: center; justify-self: start; margin-left: var(--gutter); max-width: min(30vw, 30em); z-index: 1; }
 .scene-caption > :not([hidden]) { display: block; width: fit-content; padding: 3px 6px; background: var(--desk); color: var(--pen); }
 .scene-caption:not(:has(> :not([hidden]))) { display: none; }
@@ -150,33 +149,23 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 
 @media (max-width: 760px) {
   body.in-editor { --masthead: clamp(72px, 12svh, 92px); --gutter: 14px; }
+  body.in-editor.editor-scrolled .archive-header { visibility: hidden; }
   .in-editor .wordmark { font-size: clamp(30px, 8.3vw, 58px); }
   .in-editor .theme-switch { gap: 1px; right: 6px; }
   .theme-switch button { width: clamp(33px, 8.4vw, 44px); height: auto; aspect-ratio: 1; }
   .paper-page {
-    grid-template: var(--masthead) minmax(92px, 1fr) auto auto auto / minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0; overflow-y: auto;
+    grid-template: var(--masthead) minmax(250px, 52svh) max-content max-content max-content / minmax(0, 1fr);
+    align-content: start; gap: 0; overflow-y: auto;
   }
-  #paper-workspace { grid-area: 2 / 1 / 3 / -1; }
-  .scene-caption { grid-area: 3 / 1 / 4 / -1; justify-self: center; margin: 4px 12px; max-width: calc(100% - 24px); text-align: center; font-size: 11px; }
+  #paper-workspace { grid-area: 2 / 1; }
+  .scene-caption { grid-area: 3 / 1; justify-self: center; margin: 4px 12px; max-width: calc(100% - 24px); text-align: center; font-size: 11px; }
   .scene-caption > :not([hidden]) { margin-inline: auto; }
-  .paper-inspector { display: none; grid-area: 4 / 1 / 5 / -1; margin: 4px var(--gutter); align-self: stretch; max-height: 37dvh; }
-  .paper-page.tools-open .paper-inspector { display: block; }
-  .tool-section { padding: 10px 16px; }
-  .materials label { min-height: 38px; }
-  .bg-row label, .bg-row button, .tool-history button { min-height: 40px; }
-  .editor-footer, .export-anchor { display: contents; }
-  .paper-page #tools-toggle, .export-trigger {
-    display: flex; justify-content: center; align-items: center; align-self: center;
-    margin: 10px 5px max(14px, env(safe-area-inset-bottom)); height: clamp(50px, 8svh, 70px);
-    pointer-events: auto;
-  }
-  .paper-page #tools-toggle {
-    grid-area: 5 / 1; justify-self: end; padding: 0 10px; border: 1.5px solid var(--pen);
-    gap: 5px; font-size: clamp(14px, 3.8vw, 21px); font-weight: 700;
-  }
-  #tools-toggle[aria-expanded="true"] span { transform: rotate(180deg); }
-  .export-trigger { grid-area: 5 / 2; justify-self: start; width: clamp(118px, 37vw, 185px); font-size: clamp(26px, 6vw, 38px); }
-  #export-panel { position: static; grid-area: 4 / 1 / 5 / -1; transform: none; width: auto; margin: 4px var(--gutter); max-height: 37dvh; }
+  .paper-inspector { display: block; grid-area: 4 / 1; margin: 0 var(--gutter) 18px; align-self: stretch; max-height: none; overflow: visible; }
+  .tool-section { padding: 14px 18px; }
+  .materials label { min-height: 42px; }
+  .bg-row label, .bg-row button, .tool-history button { min-height: 44px; }
+  .editor-footer { grid-area: 5 / 1; display: flex; justify-content: center; padding: 0 var(--gutter) max(20px, env(safe-area-inset-bottom)); }
+  .export-trigger { width: clamp(180px, 50vw, 240px); font-size: clamp(30px, 8vw, 38px); }
+  #export-panel { width: min(320px, calc(100vw - 2 * var(--gutter))); max-height: min(55dvh, 360px); }
   .paper-page #export-panel button { min-height: 42px; }
 }
