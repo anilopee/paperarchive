@@ -129,6 +129,9 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 .tool-history { justify-content: space-between; padding: 5px clamp(14px, 1.45vw, 23px); }
 .editor-footer { position: relative; grid-area: 3 / 1 / 4 / -1; display: flex; justify-content: center; align-items: center; pointer-events: none; }
 .export-anchor { position: relative; pointer-events: auto; }
+@media (min-width: 761px) {
+  .editor-footer .export-anchor { transform: translateY(-5svh); }
+}
 .export-trigger {
   position: relative; display: grid; place-items: center; width: clamp(165px, min(22.6vw, 36svh), 345px);
   aspect-ratio: 326 / 122; border-radius: 0; padding: 0;

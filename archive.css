@@ -81,7 +81,7 @@ body.in-home .wordmark {
 #paper-table.holding { cursor: grabbing; }
 .start {
   position: absolute;
-  bottom: max(16%, env(safe-area-inset-bottom));
+  bottom: max(11.7%, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: clamp(182px, min(22.6vw, 36svh), 370px);
