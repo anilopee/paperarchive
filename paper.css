@@ -130,7 +130,9 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
 .editor-footer { position: relative; grid-area: 3 / 1 / 4 / -1; display: flex; justify-content: center; align-items: center; pointer-events: none; }
 .export-anchor { position: relative; pointer-events: auto; }
 @media (min-width: 761px) {
-  .editor-footer .export-anchor { transform: translateY(-5svh); }
+  .editor-footer .export-anchor { top: -5svh; }
+  .editor-footer .export-trigger { width: clamp(165px, 18vw, 260px); font-size: clamp(30px, 3vw, 44px); }
+  .editor-footer #export-panel { width: min(360px, 90vw); }
 }
 .export-trigger {
   position: relative; display: grid; place-items: center; width: clamp(165px, min(22.6vw, 36svh), 345px);
