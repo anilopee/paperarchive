@@ -79,6 +79,11 @@ body.in-home .wordmark {
 }
 #paper-table.over-paper { cursor: grab; }
 #paper-table.holding { cursor: grabbing; }
+.motion-permission {
+  position: absolute; top: max(20px, env(safe-area-inset-top)); right: 20px; z-index: 1;
+  min-height: 44px; padding: 8px 12px; border: 1px solid #101010; background: #fff;
+  color: #101010; font: 600 12px/1.2 Manrope, Arial, sans-serif;
+}
 .start {
   position: absolute;
   bottom: max(11.7%, env(safe-area-inset-bottom));
