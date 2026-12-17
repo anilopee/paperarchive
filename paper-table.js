@@ -8,7 +8,7 @@ const phone = [
 ];
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
-export function createPaperTable(table, motionButton) {
+export function createPaperTable(table) {
   const balls = desktop.map(() => {
     const element = document.createElement('div');
     element.className = 'paper-ball';
@@ -25,74 +25,24 @@ export function createPaperTable(table, motionButton) {
   let visible = [], layout, width = 0, height = 0;
   let enabled = false, frame = 0, previousTime = 0;
   let drag = null, pointer = null;
-  let introPlayed = false, listening = false, sensorGranted = false, betaOrigin = null;
-  const tilt = { x: 0, y: 0 };
+  let introPlayed = false;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const phoneLayout = () => layout === phone;
-  const motionSupported = () => 'DeviceOrientationEvent' in window;
-
-  function orientation(event) {
-    if (!enabled || !phoneLayout() || reducedMotion.matches || event.gamma == null || event.beta == null) return;
-    if (betaOrigin === null) betaOrigin = event.beta;
-    const horizontal = clamp(event.gamma / 22, -1, 1);
-    const vertical = clamp((event.beta - betaOrigin) / 22, -1, 1);
-    const angle = screen.orientation?.angle ?? window.orientation ?? 0;
-    const radians = angle * Math.PI / 180;
-    const x = horizontal * Math.cos(radians) + vertical * Math.sin(radians);
-    const y = vertical * Math.cos(radians) - horizontal * Math.sin(radians);
-    tilt.x += (x - tilt.x) * .18;
-    tilt.y += (y - tilt.y) * .18;
-    if (Math.abs(tilt.x) < .08) tilt.x = 0;
-    if (Math.abs(tilt.y) < .08) tilt.y = 0;
-    if (tilt.x || tilt.y) wake();
-  }
-
-  function startSensor() {
-    if (!listening) {
-      window.addEventListener('deviceorientation', orientation, { passive: true });
-      listening = true;
-    }
-  }
-
-  function updateMotionButton() {
-    if (!motionButton) return;
-    const needsPermission = motionSupported() && typeof window.DeviceOrientationEvent.requestPermission === 'function';
-    motionButton.hidden = !enabled || !phoneLayout() || reducedMotion.matches || !needsPermission || sensorGranted;
-    if (enabled && phoneLayout() && !reducedMotion.matches && motionSupported() && (!needsPermission || sensorGranted)) startSensor();
-  }
-
-  motionButton?.addEventListener('click', async () => {
-    try {
-      sensorGranted = (await window.DeviceOrientationEvent.requestPermission()) === 'granted';
-      if (sensorGranted) {
-        betaOrigin = null;
-        updateMotionButton();
-      } else {
-        motionButton.textContent = 'движение недоступно';
-      }
-    } catch {
-      motionButton.textContent = 'движение недоступно';
-    }
-  });
-  window.addEventListener('orientationchange', () => { betaOrigin = null; tilt.x = tilt.y = 0; });
-  reducedMotion.addEventListener('change', () => { tilt.x = tilt.y = 0; updateMotionButton(); });
 
   function startIntro() {
     if (introPlayed || !phoneLayout() || reducedMotion.matches) return;
     introPlayed = true;
-    for (const ball of visible) {
+    visible.forEach((ball, index) => {
       const distances = [ball.x, width - ball.x, ball.y, height - ball.y];
       const side = distances.indexOf(Math.min(...distances));
-      const offset = Math.min(34, ball.radius * .32);
-      const dx = side === 0 ? -1 : side === 1 ? 1 : 0;
-      const dy = side === 2 ? -1 : side === 3 ? 1 : 0;
-      ball.x += dx * offset;
-      ball.y += dy * offset;
-      ball.vx = -dx * offset * 3.3;
-      ball.vy = -dy * offset * 3.3;
-      contain(ball);
+      const targetX = ball.x, targetY = ball.y;
+      if (side === 0) ball.x = -ball.width / 2;
+      if (side === 1) ball.x = width + ball.width / 2;
+      if (side === 2) ball.y = -ball.height / 2;
+      if (side === 3) ball.y = height + ball.height / 2;
+      ball.intro = { fromX: ball.x, fromY: ball.y, targetX, targetY, start: performance.now() + index * 35 };
       paint(ball);
-    }
+    });
   }
 
   function paint(ball) {
@@ -120,6 +70,7 @@ export function createPaperTable(table, motionButton) {
     endDrag();
     visible = balls.slice(0, next.length);
     balls.forEach((ball, index) => {
+      if (ball.intro) { ball.x = ball.intro.targetX; ball.y = ball.intro.targetY; ball.intro = null; }
       ball.element.hidden = index >= next.length;
       if (ball.element.hidden) return;
       const [x, y, diameter, tile] = next[index];
@@ -136,7 +87,6 @@ export function createPaperTable(table, motionButton) {
     width = w;
     height = h;
     for (const ball of visible) { contain(ball); paint(ball); }
-    updateMotionButton();
   }
 
   function collide(a, b) {
@@ -164,12 +114,15 @@ export function createPaperTable(table, motionButton) {
     const dt = clamp((now - previousTime) / 1000, 0, .032);
     previousTime = now;
     const friction = Math.exp(-3.3 * dt);
-    const tilted = enabled && phoneLayout() && !reducedMotion.matches && (tilt.x || tilt.y);
     for (const b of visible) {
       if (b === drag?.ball) continue;
-      if (tilted) {
-        b.vx += tilt.x * 115 * dt;
-        b.vy += tilt.y * 115 * dt;
+      if (b.intro) {
+        const t = clamp((now - b.intro.start) / 320, 0, 1);
+        const progress = 1 - (1 - t) ** 3;
+        b.x = b.intro.fromX + (b.intro.targetX - b.intro.fromX) * progress;
+        b.y = b.intro.fromY + (b.intro.targetY - b.intro.fromY) * progress;
+        if (t === 1) b.intro = null;
+        continue;
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
@@ -177,14 +130,16 @@ export function createPaperTable(table, motionButton) {
       b.vx *= friction;
       b.vy *= friction;
       b.spin *= friction;
-      if (!tilted && Math.hypot(b.vx, b.vy) < 3) b.vx = b.vy = 0;
+      if (Math.hypot(b.vx, b.vy) < 3) b.vx = b.vy = 0;
       if (Math.abs(b.spin) < .02) b.spin = 0;
     }
     for (let i = 0; i < visible.length; i++) {
-      for (let j = i + 1; j < visible.length; j++) collide(visible[i], visible[j]);
+      for (let j = i + 1; j < visible.length; j++) {
+        if (!visible[i].intro && !visible[j].intro) collide(visible[i], visible[j]);
+      }
     }
-    for (const b of visible) { contain(b); paint(b); }
-    if (tilted || visible.some(b => b !== drag?.ball && (b.vx || b.vy || b.spin))) frame = requestAnimationFrame(step);
+    for (const b of visible) { if (!b.intro) contain(b); paint(b); }
+    if (visible.some(b => b !== drag?.ball && (b.intro || b.vx || b.vy || b.spin))) frame = requestAnimationFrame(step);
   }
 
   function wake() {
@@ -216,6 +171,7 @@ export function createPaperTable(table, motionButton) {
     if (!enabled || drag || e.button !== 0) return;
     const ball = hit(e.clientX, e.clientY);
     if (!ball) return;
+    ball.intro = null;
     ball.vx = ball.vy = ball.spin = 0;
     drag = { ball, id: e.pointerId, dx: ball.x - e.clientX, dy: ball.y - e.clientY, time: performance.now() };
     table.setPointerCapture(e.pointerId);
@@ -271,7 +227,11 @@ export function createPaperTable(table, motionButton) {
     endDrag();
     cancelAnimationFrame(frame);
     frame = 0;
-    if (active) { resize(); startIntro(); updateMotionButton(); wake(); }
-    else { tilt.x = tilt.y = 0; betaOrigin = null; updateMotionButton(); }
+    if (active) { resize(); startIntro(); wake(); }
+    else {
+      for (const ball of visible) if (ball.intro) {
+        ball.x = ball.intro.targetX; ball.y = ball.intro.targetY; ball.intro = null; paint(ball);
+      }
+    }
   };
 }

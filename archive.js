@@ -1,4 +1,4 @@
-import { createPaperTable } from './paper-table.js?v=2';
+import { createPaperTable } from './paper-table.js?v=3';
 
 const home = document.querySelector('#home');
 const editor = document.querySelector('#editor');
@@ -6,7 +6,7 @@ const about = document.querySelector('#about');
 const menu = document.querySelector('#archive-menu');
 const opener = document.querySelector('#open-menu');
 const note = document.querySelector('#menu-note');
-const setTableActive = createPaperTable(document.querySelector('#paper-table'), document.querySelector('#motion-permission'));
+const setTableActive = createPaperTable(document.querySelector('#paper-table'));
 
 function syncTable() {
   setTableActive(!home.hidden && !menu.open && !document.hidden);
