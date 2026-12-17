@@ -61,10 +61,13 @@
   position: absolute;
   top: 0;
   left: 0;
-  clip-path: inset(1.5%);
-  mix-blend-mode: multiply;
-  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 16%)) drop-shadow(2px 3px 3px rgb(0 0 0 / 13%));
   pointer-events: none;
+}
+.paper-cutout {
+  width: 100%; height: 100%; background: url("assets/paper-balls.png") center / 400% 200% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 2%, black 98%, transparent), linear-gradient(transparent, black 2%, black 98%, transparent);
+  mask-composite: intersect;
 }
 #paper-table.over-paper { cursor: grab; }
 #paper-table.holding { cursor: grabbing; }

@@ -1,19 +1,10 @@
-// The first four pieces are cropped from the supplied four-photo reference.
-const photos = [
-  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '0% 0%' },
-  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '100% 0%' },
-  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '0% 100%' },
-  { file: 'assorted', aspect: 581 / 535, size: '200% 200%', position: '100% 100%' },
-  { file: 'smooth', aspect: 2 / 3, size: '100% 100%', position: 'center', brightness: 1.055 },
-  { file: 'ruled', aspect: 612 / 506, size: '100% 100%', position: 'center' },
-];
-// Center, relative diameter, and photograph.
+// Center, relative diameter, and image in the transparent atlas.
 const desktop = [
-  [.06, .16, .30, 0], [.25, .35, .17, 5], [.15, .66, .26, 2],
-  [.70, .40, .24, 4], [.76, .88, .29, 3], [.98, .17, .24, 1],
+  [.06, .16, .30, 5], [.22, .31, .12, 0], [.18, .58, .24, 6],
+  [.72, .36, .17, 2], [.97, .80, .35, 4], [.76, .86, .10, 1], [.06, 1, .19, 7],
 ];
 const phone = [
-  [.03, .27, .54, 0], [.32, .39, .29, 5], [.88, .56, .42, 2], [.04, .79, .37, 3],
+  [.03, .27, .54, 4], [.29, .36, .21, 1], [.88, .53, .42, 6], [.04, .76, .33, 3],
 ];
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
@@ -21,9 +12,12 @@ export function createPaperTable(table) {
   const balls = desktop.map(() => {
     const element = document.createElement('div');
     element.className = 'paper-ball';
+    const cutout = document.createElement('div');
+    cutout.className = 'paper-cutout';
+    element.append(cutout);
     table.append(element);
     return {
-      element, x: 0, y: 0, vx: 0, vy: 0, spin: 0, angle: Math.random() * Math.PI * 2,
+      element, cutout, x: 0, y: 0, vx: 0, vy: 0, spin: 0, angle: Math.random() * Math.PI * 2,
       offsetX: (Math.random() - .5) * .10, offsetY: (Math.random() - .5) * .12,
       scale: .88 + Math.random() * .24,
     };
@@ -34,7 +28,8 @@ export function createPaperTable(table) {
 
   function paint(ball) {
     ball.element.style.transform = 'translate3d(' + (ball.x - ball.width / 2) + 'px,' + (ball.y - ball.height / 2)
-      + 'px,0) rotate(' + ball.angle + 'rad)';
+      + 'px,0)';
+    ball.cutout.style.transform = 'rotate(' + ball.angle + 'rad)';
   }
 
   function contain(ball) {
@@ -58,18 +53,13 @@ export function createPaperTable(table) {
     balls.forEach((ball, index) => {
       ball.element.hidden = index >= next.length;
       if (ball.element.hidden) return;
-      const [x, y, diameter, photoIndex] = next[index];
-      const photo = photos[photoIndex];
-      ball.element.style.backgroundImage = 'url("assets/paper-photo-' + photo.file + '.png")';
-      ball.element.style.backgroundSize = photo.size;
-      ball.element.style.backgroundPosition = photo.position;
-      ball.element.style.filter = 'brightness(' + (photo.brightness || 1) + ')';
+      const [x, y, diameter, tile] = next[index];
+      ball.cutout.style.backgroundPosition = (tile % 4) * 100 / 3 + '% ' + Math.floor(tile / 4) * 100 + '%';
       ball.x = layout === next ? ball.x * w / width : (x + ball.offsetX) * w;
       ball.y = layout === next ? ball.y * h / height : (y + ball.offsetY) * h;
       ball.radius = diameter * scale * ball.scale / 2;
-      // Keep the proportions of the photograph, including room for its shadow.
-      ball.width = ball.radius * 2.45 * Math.sqrt(photo.aspect);
-      ball.height = ball.radius * 2.45 / Math.sqrt(photo.aspect);
+      // The transparent margins leave room for protruding corners during rotation.
+      ball.width = ball.height = ball.radius * 2.45;
       ball.element.style.width = ball.width + 'px';
       ball.element.style.height = ball.height + 'px';
     });
