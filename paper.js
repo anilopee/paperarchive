@@ -120,7 +120,8 @@ function getView(aspect) {
   const area = workspace.getBoundingClientRect();
   const height = Math.max(1, area.height);
   const span = Math.max(mesh.height, mesh.width / Math.max(.1, area.width / height));
-  const distance = (span * 2.04 + .32) / camera.zoom;
+  const mobile = window.matchMedia('(max-width: 760px)').matches;
+  const distance = (span * (mobile ? 1.48 : 2.04) + .32) / camera.zoom;
   if (aspect !== undefined) return { ...cameraBasis(camera.yaw, camera.pitch), distance, aspect };
   const rect = canvas.getBoundingClientRect();
   return {

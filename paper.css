@@ -154,7 +154,7 @@ body.in-editor :is(.paper-page, .archive-header, #archive-menu) :focus-visible {
   .in-editor .theme-switch { gap: 1px; right: 6px; }
   .theme-switch button { width: clamp(33px, 8.4vw, 44px); height: auto; aspect-ratio: 1; }
   .paper-page {
-    grid-template: var(--masthead) minmax(250px, 52svh) max-content max-content max-content / minmax(0, 1fr);
+    grid-template: var(--masthead) minmax(300px, 61svh) max-content max-content max-content / minmax(0, 1fr);
     align-content: start; gap: 0; overflow-y: auto;
   }
   #paper-workspace { grid-area: 2 / 1; }
