@@ -138,7 +138,7 @@ float paperNoise(vec2 p) {
 float shade(vec3 normal) {
   vec3 p = sunProject(vPosition) * 0.5 + 0.5;
   if (min(p.x, p.y) < 0.0 || max(p.x, p.y) > 1.0) return 1.0;
-  float bias = 0.0017 + 0.0022 * (1.0 - abs(dot(normal, uSun)));
+  float bias = 0.0025 + 0.0035 * (1.0 - abs(dot(normal, uSun)));
   if (uInteracting) {
     vec2 d = vec2(1.45 * uShadowStep, 0.0);
     vec4 depths = vec4(texture(uShadow, p.xy + d.xy).r, texture(uShadow, p.xy - d.xy).r,

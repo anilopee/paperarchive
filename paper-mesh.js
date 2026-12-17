@@ -2,6 +2,7 @@ const SHEET_SPAN = 2.65;
 const CELLS = 46;
 const STEPS = 5;
 const TAU = Math.PI * 2;
+const NORMAL_NEIGHBORS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const cellKey = (x, y, z) => (x * 73856093 ^ y * 19349663 ^ z * 83492791) & 8191;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const PROFILES = {
@@ -26,6 +27,7 @@ export class PaperMesh {
     this.previous = new Float32Array(count * 3);
     this.flat = new Float32Array(count * 3);
     this.normals = new Float32Array(count * 3);
+    this.smoothedNormals = new Float32Array(count * 3);
     this.uv = new Float32Array(count * 2);
     this.weights = new Float32Array(count).fill(1);
     this.cellHeads = new Int32Array(8192);
@@ -466,7 +468,29 @@ export class PaperMesh {
       n[b] += nx; n[b + 1] += ny; n[b + 2] += nz;
       n[c] += nx; n[c + 1] += ny; n[c + 2] += nz;
     }
-    return n;
+    // Average neighbouring vertex normals for lighting only; the simulated
+    // surface and its folds remain unchanged. This reduces the alternating
+    // triangle pattern in reflections on sharply bent, shiny materials.
+    const smooth = this.smoothedNormals;
+    const blend = this.material === 'foil' ? .38 : .22;
+    for (let row = 0; row < this.rows; row++) {
+      for (let col = 0; col < this.cols; col++) {
+        const index = row * this.cols + col, i = index * 3;
+        const length = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1;
+        let x = 0, y = 0, z = 0, count = 0;
+        for (const [dx, dy] of NORMAL_NEIGHBORS) {
+          const c = col + dx, r = row + dy;
+          if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) continue;
+          const j = (r * this.cols + c) * 3;
+          const l = Math.hypot(n[j], n[j + 1], n[j + 2]) || 1;
+          x += n[j] / l; y += n[j + 1] / l; z += n[j + 2] / l; count++;
+        }
+        smooth[i] = (1 - blend) * n[i] / length + blend * x / count;
+        smooth[i + 1] = (1 - blend) * n[i + 1] / length + blend * y / count;
+        smooth[i + 2] = (1 - blend) * n[i + 2] / length + blend * z / count;
+      }
+    }
+    return smooth;
   }
 }
 
