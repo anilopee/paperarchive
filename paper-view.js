@@ -200,7 +200,9 @@ void main() {
     float luminance = dot(printColor.rgb, vec3(.2126, .7152, .0722));
     float inkCoverage = gl_FrontFacing ? printColor.a * (1.0 - smoothstep(.65, .96, luminance)) : 0.0;
     vec3 printedMetal = mix(metal, paper * (.8 + .2 * environment), inkCoverage);
-    paper = clamp(printedMetal, 0.0, 1.0);
+    // Reflections belong to the whole surface, including dark and coloured ink.
+    float reflectedLight = clamp(.07 + .42 * pow(panel, 3.0) + .18 * pow(fill, 3.0) + .22 * strip * strip, 0.0, .62);
+    paper = mix(printedMetal, vec3(.92), reflectedLight * mix(.65, 1.0, shadow));
   }
   float alpha = 1.0;
   if (uMaterial > 3.5 && uMaterial < 4.5) {
