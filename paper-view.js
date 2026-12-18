@@ -193,16 +193,17 @@ void main() {
   if (!gl_FrontFacing && uMaterial > 4.5 && uMaterial < 5.5) specular *= .12;
   paper = clamp(paper + vec3(specular * shadow), 0.0, 1.0);
   if (uMaterial > 5.5) {
-    float environment = .34 + .24 * smoothstep(-.7, .8, reflected.y)
-      + .26 * panel + .13 * fill + .09 * strip;
+    // High-contrast reflections make foil read as metal on every ink colour.
+    float reflectionPhase = reflected.x * 11.0 + reflected.y * 3.5;
+    float bands = .5 + .5 * sin(reflectionPhase);
+    bands = mix(bands, .5, smoothstep(.45, 1.5, fwidth(reflectionPhase)));
+    float brightBand = pow(bands, 3.0);
+    float environment = .22 + .48 * bands + .19 * panel + .12 * strip;
     float scratches = paperNoise(vec2(floor(vUV.x * 950.0), floor(vUV.y * 65.0)));
     vec3 metal = vec3(environment * (.985 + .03 * scratches));
-    float luminance = dot(printColor.rgb, vec3(.2126, .7152, .0722));
-    float inkCoverage = gl_FrontFacing ? printColor.a * (1.0 - smoothstep(.65, .96, luminance)) : 0.0;
-    vec3 printedMetal = mix(metal, paper * (.8 + .2 * environment), inkCoverage);
-    // Reflections belong to the whole surface, including dark and coloured ink.
-    float reflectedLight = clamp(.07 + .42 * pow(panel, 3.0) + .18 * pow(fill, 3.0) + .22 * strip * strip, 0.0, .62);
-    paper = mix(printedMetal, vec3(.92), reflectedLight * mix(.65, 1.0, shadow));
+    vec3 printedMetal = clamp(paper * (.58 + .42 * bands)
+      + vec3(.53 * brightBand + .16 * panel + .10 * strip), 0.0, 1.0);
+    paper = mix(metal, printedMetal, gl_FrontFacing ? printColor.a : 0.0);
   }
   float alpha = 1.0;
   if (uMaterial > 3.5 && uMaterial < 4.5) {

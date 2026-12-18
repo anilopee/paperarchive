@@ -34,7 +34,7 @@ function showRoute() {
   }
   window.scrollTo(0, 0);
   syncTable();
-  if (isEditor) import('./paper.js?v=6').catch(() => {
+  if (isEditor) import('./paper.js?v=7').catch(() => {
     document.querySelector('#paper-loading').textContent = 'Не удалось загрузить редактор. Обновите страницу.';
   });
 }

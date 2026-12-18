@@ -1,5 +1,5 @@
 import { PaperMesh } from './paper-mesh.js?v=2';
-import { cameraBasis, exportFrame, PaperView, pickPaper, project, screenPoint } from './paper-view.js?v=5';
+import { cameraBasis, exportFrame, PaperView, pickPaper, project, screenPoint } from './paper-view.js?v=6';
 
 const stage = document.querySelector('#paper-stage');
 const workspace = document.querySelector('#paper-workspace');
